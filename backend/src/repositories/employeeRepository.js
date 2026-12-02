@@ -8,9 +8,12 @@ const EMPLOYEE_SELECT = `
   SELECT
     e.id, e.user_id, e.employee_code, e.full_name, e.category, e.department_id,
     d.name AS department_name, e.job_position, e.phone_number, e.daily_capacity_hours,
+    e.monthly_salary, e.pay_day, e.auto_pay_enabled, e.payment_method, e.account_number,
+    e.account_balance, e.last_paid_at,
     e.is_active, e.created_at, e.updated_at,
     u.email, u.role, u.approval_status, u.is_active AS user_active,
     CASE WHEN u.avatar_file IS NOT NULL THEN '/api/files/avatars/' || u.avatar_file END AS avatar_url,
+    COALESCE((SELECT SUM(ep.points) FROM employee_points ep WHERE ep.employee_id = e.id), 0) AS total_points,
     (SELECT COUNT(*) FROM task_assignments ta JOIN tasks t ON t.id = ta.task_id
        WHERE ta.employee_id = e.id AND ta.is_current = 1
          AND t.status IN ('ASSIGNED', 'IN_PROGRESS', 'REVIEW')) AS active_task_count,

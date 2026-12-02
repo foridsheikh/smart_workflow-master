@@ -6,6 +6,7 @@ import * as skillRepository from '../repositories/skillRepository.js';
 import * as userRepository from '../repositories/userRepository.js';
 import * as notificationRepository from '../repositories/notificationRepository.js';
 import * as workLogRepository from '../repositories/workLogRepository.js';
+import * as rankingRepository from '../repositories/rankingRepository.js';
 import { calculateTaskRecommendations } from './allocationEngine.js';
 import { scheduleTimeoutCheck } from './autoAssignWorker.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
@@ -33,6 +34,10 @@ export const TRANSITIONS = Object.freeze({
 });
 
 const TERMINAL = ['COMPLETED', 'CANCELLED'];
+
+const PRIORITY_DEFAULT_POINTS = { CRITICAL: 50, HIGH: 35, MEDIUM: 20, LOW: 10 };
+const resolveTaskPoints = (points, priority) =>
+  points !== undefined && points !== null ? Number(points) : (PRIORITY_DEFAULT_POINTS[priority] ?? 20);
 
 const describeEmployee = (emp) => `${emp.full_name} (${emp.employee_code})`;
 
@@ -126,7 +131,8 @@ export const createTask = (data, user) =>
       delayMinutes = Math.max(1, Math.round((new Date(autoAssignAt).getTime() - Date.now()) / 60000));
     }
 
-    const taskId = await taskRepository.insertTask({ ...data, autoAssignAt }, user.id, tx);
+    const points = resolveTaskPoints(data.points, data.priority);
+    const taskId = await taskRepository.insertTask({ ...data, points, autoAssignAt }, user.id, tx);
     await taskRepository.replaceRequiredSkills(taskId, data.requiredSkills, tx);
     await taskRepository.addHistory(taskId, user.id, 'CREATED', `Task created: ${data.title}`, tx);
 
@@ -255,6 +261,28 @@ export const changeStatus = (taskId, newStatus, note, user) =>
       `${task.status} → ${newStatus}${note ? ` — ${note}` : ''}`,
       tx
     );
+
+    if (newStatus === 'COMPLETED' && task.assigned_employee_id) {
+      await rankingRepository.deleteTaskCompletionPoints(taskId, tx);
+      const pts = resolveTaskPoints(task.points, task.priority);
+      if (pts > 0) {
+        await rankingRepository.insertPointEntry(
+          {
+            employeeId: task.assigned_employee_id,
+            projectId: task.project_id,
+            taskId,
+            clientName: task.client_name ?? null,
+            points: pts,
+            source: 'TASK_COMPLETION',
+            reason: `Completed task: ${task.title}`,
+            awardedBy: user.id
+          },
+          tx
+        );
+      }
+    } else if (task.status === 'COMPLETED' && newStatus !== 'COMPLETED') {
+      await rankingRepository.deleteTaskCompletionPoints(taskId, tx);
+    }
 
     // Notifications
     const adminIds = await userRepository.listAdminUserIds(tx);

@@ -12,6 +12,8 @@ const defaultDeadline = () => {
   return toDateTimeInput(d)
 }
 
+const PRIORITY_POINTS = { LOW: '10', MEDIUM: '20', HIGH: '35', CRITICAL: '50' }
+
 const fromTask = (task) =>
   task
     ? {
@@ -19,6 +21,7 @@ const fromTask = (task) =>
         description: task.description || '',
         projectId: String(task.project_id),
         priority: task.priority,
+        points: task.points !== undefined && task.points !== null ? String(task.points) : PRIORITY_POINTS[task.priority] || '20',
         estimatedHours: String(task.estimated_hours),
         deadline: toDateTimeInput(task.deadline),
         requiredSkills: (task.requiredSkills || []).map((s) => ({ skillId: String(s.skill_id), minProficiencyLevel: s.min_proficiency_level })),
@@ -29,6 +32,7 @@ const fromTask = (task) =>
         description: '',
         projectId: '',
         priority: 'MEDIUM',
+        points: '20',
         estimatedHours: '',
         deadline: defaultDeadline(),
         requiredSkills: [],
@@ -100,6 +104,7 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
       description: form.description.trim() || null,
       projectId: Number(form.projectId),
       priority: form.priority,
+      points: form.points !== '' ? Number(form.points) : undefined,
       estimatedHours: Number(form.estimatedHours),
       requiredSkills: form.requiredSkills
         .filter((s) => s.skillId)
@@ -154,7 +159,18 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
           </Field>
           <Field label="Priority">
             {(id) => (
-              <Select id={id} value={form.priority} onChange={set('priority')}>
+              <Select
+                id={id}
+                value={form.priority}
+                onChange={(e) => {
+                  const p = e.target.value
+                  setForm((f) => ({
+                    ...f,
+                    priority: p,
+                    points: !isEdit && f.points === PRIORITY_POINTS[f.priority] ? PRIORITY_POINTS[p] : f.points,
+                  }))
+                }}
+              >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {PRIORITY_META[p].label}
@@ -168,7 +184,10 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
               <Input id={id} type="number" min="0.5" step="0.5" value={form.estimatedHours} onChange={set('estimatedHours')} error={errors.estimatedHours} />
             )}
           </Field>
-          <Field label="Deadline" required error={errors.deadline}>
+          <Field label="Reward points" hint="Awarded on completion (drives employee rank)">
+            {(id) => <Input id={id} type="number" min="0" max="10000" value={form.points} onChange={set('points')} />}
+          </Field>
+          <Field label="Deadline" required error={errors.deadline} className="sm:col-span-2">
             {(id) => <Input id={id} type="datetime-local" value={form.deadline} onChange={set('deadline')} error={errors.deadline} />}
           </Field>
         </div>

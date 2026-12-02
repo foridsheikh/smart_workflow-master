@@ -28,11 +28,12 @@ export const getProjectById = (id, ex = defaultExecutor) => ex.queryOne(`${PROJE
 
 export const createProject = async (data, userId, ex = defaultExecutor) => {
   const result = await ex.query(
-    `INSERT INTO projects (name, description, department_id, start_date, end_date, requires_membership, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO projects (name, description, client_name, department_id, start_date, end_date, requires_membership, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       data.name,
       data.description ?? null,
+      data.clientName ?? null,
       data.departmentId ?? null,
       data.startDate ?? null,
       data.endDate ?? null,
@@ -47,6 +48,7 @@ export const updateProject = (id, fields, ex = defaultExecutor) => {
   const columns = {
     name: 'name',
     description: 'description',
+    clientName: 'client_name',
     departmentId: 'department_id',
     startDate: 'start_date',
     endDate: 'end_date',

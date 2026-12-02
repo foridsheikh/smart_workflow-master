@@ -314,6 +314,132 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_tasks_auto_assign
         ON tasks(status, auto_assign_at) WHERE status = 'PENDING';
     `);
+  },
+
+  // 6 — employee rankings (client points & task points) and payroll / money management
+  (db) => {
+    const projectColumns = db.exec('PRAGMA table_info(projects)')[0].values.map((row) => row[1]);
+    if (!projectColumns.includes('client_name')) {
+      db.exec('ALTER TABLE projects ADD COLUMN client_name TEXT NULL');
+    }
+
+    const taskColumns = db.exec('PRAGMA table_info(tasks)')[0].values.map((row) => row[1]);
+    if (!taskColumns.includes('points')) {
+      db.exec('ALTER TABLE tasks ADD COLUMN points INTEGER NOT NULL DEFAULT 0');
+      db.exec(`
+        UPDATE tasks
+        SET points = CASE priority
+          WHEN 'CRITICAL' THEN 50
+          WHEN 'HIGH' THEN 35
+          WHEN 'MEDIUM' THEN 20
+          ELSE 10
+        END
+        WHERE points = 0
+      `);
+    }
+
+    const empColumns = db.exec('PRAGMA table_info(employees)')[0].values.map((row) => row[1]);
+    if (!empColumns.includes('monthly_salary')) {
+      db.exec('ALTER TABLE employees ADD COLUMN monthly_salary REAL NOT NULL DEFAULT 0');
+    }
+    if (!empColumns.includes('pay_day')) {
+      db.exec('ALTER TABLE employees ADD COLUMN pay_day INTEGER NULL CHECK (pay_day IS NULL OR (pay_day BETWEEN 1 AND 31))');
+    }
+    if (!empColumns.includes('auto_pay_enabled')) {
+      db.exec('ALTER TABLE employees ADD COLUMN auto_pay_enabled INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!empColumns.includes('payment_method')) {
+      db.exec("ALTER TABLE employees ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'BANK_TRANSFER'");
+    }
+    if (!empColumns.includes('account_number')) {
+      db.exec('ALTER TABLE employees ADD COLUMN account_number TEXT NULL');
+    }
+    if (!empColumns.includes('account_balance')) {
+      db.exec('ALTER TABLE employees ADD COLUMN account_balance REAL NOT NULL DEFAULT 0');
+    }
+    if (!empColumns.includes('last_paid_at')) {
+      db.exec('ALTER TABLE employees ADD COLUMN last_paid_at TEXT NULL');
+    }
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS employee_points (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        employee_id INTEGER NOT NULL,
+        project_id INTEGER NULL,
+        task_id INTEGER NULL,
+        client_name TEXT NULL,
+        points INTEGER NOT NULL,
+        source TEXT NOT NULL DEFAULT 'CLIENT_WORK' CHECK (source IN ('TASK_COMPLETION', 'CLIENT_WORK', 'BONUS', 'ADJUSTMENT')),
+        reason TEXT NULL,
+        awarded_by INTEGER NULL,
+        awarded_at TEXT NOT NULL DEFAULT (DATETIME('now')),
+        created_at TEXT NOT NULL DEFAULT (DATETIME('now')),
+        FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+        FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
+        FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL,
+        FOREIGN KEY (awarded_by) REFERENCES users(id) ON DELETE SET NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_employee_points_emp_date ON employee_points(employee_id, awarded_at);
+      CREATE INDEX IF NOT EXISTS idx_employee_points_task ON employee_points(task_id);
+
+      CREATE TABLE IF NOT EXISTS payroll_settings (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        auto_pay_enabled INTEGER NOT NULL DEFAULT 0,
+        default_pay_day INTEGER NOT NULL DEFAULT 1 CHECK (default_pay_day BETWEEN 1 AND 31),
+        currency TEXT NOT NULL DEFAULT 'BDT',
+        company_name TEXT NOT NULL DEFAULT 'Smart Workflow',
+        send_receipt_email INTEGER NOT NULL DEFAULT 1,
+        updated_by INTEGER NULL,
+        updated_at TEXT NOT NULL DEFAULT (DATETIME('now')),
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+      );
+      INSERT OR IGNORE INTO payroll_settings (id) VALUES (1);
+
+      CREATE TABLE IF NOT EXISTS salary_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        receipt_number TEXT NOT NULL UNIQUE,
+        employee_id INTEGER NOT NULL,
+        pay_period TEXT NOT NULL,
+        payment_type TEXT NOT NULL DEFAULT 'MONTHLY_SALARY' CHECK (payment_type IN ('MONTHLY_SALARY', 'BONUS', 'ADVANCE', 'REIMBURSEMENT', 'ADJUSTMENT')),
+        base_amount REAL NOT NULL DEFAULT 0,
+        bonus_amount REAL NOT NULL DEFAULT 0,
+        deduction_amount REAL NOT NULL DEFAULT 0,
+        net_amount REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'BDT',
+        payment_method TEXT NOT NULL DEFAULT 'BANK_TRANSFER' CHECK (payment_method IN ('BANK_TRANSFER', 'BKASH', 'NAGAD', 'ROCKET', 'CASH', 'CHECK', 'OTHER')),
+        account_number TEXT NULL,
+        status TEXT NOT NULL DEFAULT 'PAID' CHECK (status IN ('PAID', 'CANCELLED')),
+        is_auto INTEGER NOT NULL DEFAULT 0,
+        notes TEXT NULL,
+        paid_by INTEGER NULL,
+        paid_at TEXT NOT NULL DEFAULT (DATETIME('now')),
+        email_outbox_id INTEGER NULL,
+        created_at TEXT NOT NULL DEFAULT (DATETIME('now')),
+        FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
+        FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (email_outbox_id) REFERENCES email_outbox(id) ON DELETE SET NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_salary_monthly_period
+        ON salary_payments(employee_id, pay_period)
+        WHERE payment_type = 'MONTHLY_SALARY' AND status = 'PAID';
+      CREATE INDEX IF NOT EXISTS idx_salary_payments_emp_paid ON salary_payments(employee_id, paid_at);
+      CREATE INDEX IF NOT EXISTS idx_salary_payments_period ON salary_payments(pay_period);
+    `);
+
+    // Backfill task completion points for any tasks already completed in an existing database.
+    db.exec(`
+      INSERT INTO employee_points (employee_id, project_id, task_id, client_name, points, source, reason, awarded_at)
+      SELECT ta.employee_id, t.project_id, t.id, p.client_name, t.points, 'TASK_COMPLETION',
+             'Completed task: ' || t.title, COALESCE(t.completed_at, t.updated_at, DATETIME('now'))
+      FROM tasks t
+      INNER JOIN task_assignments ta ON ta.task_id = t.id AND ta.is_current = 1
+      LEFT JOIN projects p ON p.id = t.project_id
+      WHERE t.status = 'COMPLETED'
+        AND t.points > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM employee_points ep WHERE ep.task_id = t.id AND ep.source = 'TASK_COMPLETION'
+        );
+    `);
   }
 ];
 

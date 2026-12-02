@@ -128,3 +128,22 @@ export const notificationsApi = {
   markAllRead: () => api.post('/notifications/read-all'),
   remove: (id) => api.del(`/notifications/${id}`)
 };
+
+export const rankingsApi = {
+  leaderboard: (params) => api.get('/rankings', params),
+  points: (params) => api.get('/rankings/points', params),
+  awardPoints: (data) => api.post('/rankings/points', data),
+  deletePoints: (id) => api.del(`/rankings/points/${id}`)
+};
+
+export const payrollApi = {
+  overview: () => api.get('/payroll/overview'),
+  my: () => api.get('/payroll/my'),
+  updateSettings: (data) => api.put('/payroll/settings', data),
+  updateEmployee: (id, data) => api.patch(`/payroll/employees/${id}`, data),
+  payments: (params) => api.get('/payroll/payments', params),
+  payment: (id) => api.get(`/payroll/payments/${id}`),
+  createPayment: (data) => api.post('/payroll/payments', data),
+  runAuto: () => api.post('/payroll/run-auto'),
+  resendReceipt: (id) => api.post(`/payroll/payments/${id}/resend-receipt`)
+};

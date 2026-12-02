@@ -7,6 +7,7 @@ const TASK_SELECT = `
   SELECT
     t.*,
     p.name AS project_name,
+    p.client_name,
     p.requires_membership,
     p.is_archived AS project_archived,
     ta.id AS assignment_id,
@@ -73,13 +74,14 @@ export const getTaskRequiredSkills = (taskId, ex = defaultExecutor) =>
 
 export const insertTask = async (data, userId, ex = defaultExecutor) => {
   const result = await ex.query(
-    `INSERT INTO tasks (title, description, project_id, priority, estimated_hours, deadline, status, created_by, auto_assign_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
+    `INSERT INTO tasks (title, description, project_id, priority, points, estimated_hours, deadline, status, created_by, auto_assign_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
     [
       data.title,
       data.description ?? null,
       data.projectId,
       data.priority || 'MEDIUM',
+      data.points ?? 20,
       data.estimatedHours,
       data.deadline,
       userId,
@@ -95,6 +97,7 @@ export const updateTaskFields = (id, fields, ex = defaultExecutor) => {
     description: 'description',
     projectId: 'project_id',
     priority: 'priority',
+    points: 'points',
     estimatedHours: 'estimated_hours',
     deadline: 'deadline',
     autoAssignAt: 'auto_assign_at'

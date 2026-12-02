@@ -158,6 +158,7 @@ export const employeeListQuery = z.object({
 const projectFields = {
   name: trimmed(2, 'Project name must be at least 2 characters').max(150),
   description: optionalText,
+  clientName: z.string().trim().max(150).optional().nullable().transform((v) => (v ? v : null)),
   departmentId: optionalId('Department'),
   startDate: dateOnly('Start date').optional().nullable(),
   endDate: dateOnly('End date').optional().nullable(),
@@ -189,6 +190,7 @@ export const taskSchema = z.object({
   description: optionalText,
   projectId: id('Project'),
   priority: z.enum(PRIORITIES).default('MEDIUM'),
+  points: z.coerce.number().int().min(0, 'Points cannot be negative').max(10000).optional(),
   estimatedHours: z.coerce.number().positive('Estimated hours must be greater than 0').max(1000),
   deadline: dateTime('Deadline'),
   requiredSkills: requiredSkills.optional().default([]),
@@ -201,6 +203,7 @@ export const taskUpdateSchema = z.object({
   description: optionalText,
   projectId: id('Project').optional(),
   priority: z.enum(PRIORITIES).optional(),
+  points: z.coerce.number().int().min(0, 'Points cannot be negative').max(10000).optional(),
   estimatedHours: z.coerce.number().positive('Estimated hours must be greater than 0').max(1000).optional(),
   deadline: dateTime('Deadline').optional(),
   requiredSkills: requiredSkills.optional(),
@@ -317,4 +320,87 @@ export const forgotPasswordSchema = z.object({ email });
 export const resetWithTokenSchema = z.object({
   token: z.string().trim().regex(/^[a-f0-9]{64}$/, 'Invalid or expired reset link'),
   newPassword: password
+});
+
+// ---- employee rankings & client points
+
+export const RANKING_PERIODS = ['daily', 'weekly', 'monthly', 'all'];
+export const POINT_SOURCES = ['CLIENT_WORK', 'BONUS', 'ADJUSTMENT'];
+
+export const rankingQuerySchema = z.object({
+  period: z.enum(RANKING_PERIODS).optional().default('weekly'),
+  departmentId: optionalId('Department')
+});
+
+export const awardPointsSchema = z.object({
+  employeeId: id('Employee'),
+  projectId: optionalId('Project'),
+  taskId: optionalId('Task'),
+  clientName: z.string().trim().max(150).optional().nullable().transform((v) => (v ? v : null)),
+  points: z.coerce
+    .number({ invalid_type_error: 'Points must be a number' })
+    .int('Points must be a whole number')
+    .min(-1000, 'Points adjustment cannot be less than -1000')
+    .max(10000, 'Points cannot exceed 10000')
+    .refine((v) => v !== 0, 'Points cannot be 0'),
+  source: z.enum(POINT_SOURCES).optional().default('CLIENT_WORK'),
+  reason: trimmed(2, 'Reason is required').max(300)
+});
+
+// ---- payroll & money management
+
+export const PAYMENT_METHODS = ['BANK_TRANSFER', 'BKASH', 'NAGAD', 'ROCKET', 'CASH', 'CHECK', 'OTHER'];
+export const PAYMENT_TYPES = ['MONTHLY_SALARY', 'BONUS', 'ADVANCE', 'REIMBURSEMENT', 'ADJUSTMENT'];
+export const CURRENCIES = ['BDT', 'USD', 'EUR', 'GBP', 'INR'];
+
+export const payrollSettingsSchema = z.object({
+  autoPayEnabled: z.boolean(),
+  defaultPayDay: z.coerce.number().int().min(1, 'Pay day must be between 1 and 31').max(31, 'Pay day must be between 1 and 31'),
+  currency: z.enum(CURRENCIES).default('BDT'),
+  companyName: trimmed(1, 'Company name is required').max(120),
+  sendReceiptEmail: z.boolean().default(true)
+});
+
+export const employeePayrollSchema = z.object({
+  monthlySalary: z.coerce.number().min(0, 'Monthly salary cannot be negative').max(100000000).optional(),
+  payDay: z.preprocess(
+    (v) => (v === '' || v === undefined ? null : v),
+    z.coerce.number().int().min(1, 'Pay day must be between 1 and 31').max(31, 'Pay day must be between 1 and 31').nullable()
+  ).optional(),
+  autoPayEnabled: z.boolean().optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  accountNumber: z.string().trim().max(120).optional().nullable().transform((v) => (v ? v : null))
+});
+
+export const createPaymentSchema = z
+  .object({
+    employeeId: id('Employee'),
+    payPeriod: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pay period must be YYYY-MM'),
+    paymentType: z.enum(PAYMENT_TYPES).default('MONTHLY_SALARY'),
+    baseAmount: z.coerce.number().min(0, 'Base amount cannot be negative').max(100000000).default(0),
+    bonusAmount: z.coerce.number().min(0, 'Bonus amount cannot be negative').max(100000000).default(0),
+    deductionAmount: z.coerce.number().min(0, 'Deduction cannot be negative').max(100000000).default(0),
+    paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+    accountNumber: z.string().trim().max(120).optional().nullable().transform((v) => (v ? v : null)),
+    notes: z.string().trim().max(500).optional().nullable().transform((v) => (v ? v : null)),
+    sendEmailReceipt: z.boolean().optional().default(true)
+  })
+  .refine((d) => d.baseAmount + d.bonusAmount - d.deductionAmount > 0, {
+    message: 'Net payment amount must be greater than 0',
+    path: ['baseAmount']
+  });
+
+export const paymentListQuerySchema = z.object({
+  employeeId: optionalId('Employee'),
+  payPeriod: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+  paymentType: z.enum(PAYMENT_TYPES).optional(),
+  search: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().positive().max(200).optional().default(100)
 });

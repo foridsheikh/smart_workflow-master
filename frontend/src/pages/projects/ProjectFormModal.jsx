@@ -15,6 +15,7 @@ function ProjectForm({ project, onClose, onSaved }) {
   const departments = useQuery({ queryKey: ['departments'], queryFn: departmentsApi.list })
   const [form, setForm] = useState({
     name: project.name || '',
+    clientName: project.client_name || '',
     description: project.description || '',
     departmentId: project.department_id ? String(project.department_id) : '',
     startDate: project.start_date || '',
@@ -28,6 +29,7 @@ function ProjectForm({ project, onClose, onSaved }) {
     mutationFn: () => {
       const payload = {
         name: form.name.trim(),
+        clientName: form.clientName.trim() || null,
         description: form.description.trim() || null,
         departmentId: form.departmentId ? Number(form.departmentId) : null,
         startDate: form.startDate || null,
@@ -70,9 +72,14 @@ function ProjectForm({ project, onClose, onSaved }) {
         }}
       >
         <FormError error={mutation.error} />
-        <Field label="Name" required>
-          {(id) => <Input id={id} value={form.name} onChange={set('name')} />}
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" required>
+            {(id) => <Input id={id} value={form.name} onChange={set('name')} />}
+          </Field>
+          <Field label="Client name" hint="Optional — shown on rankings & points">
+            {(id) => <Input id={id} value={form.clientName} onChange={set('clientName')} placeholder="e.g. Apex Solutions" />}
+          </Field>
+        </div>
         <Field label="Description">
           {(id) => <Textarea id={id} value={form.description} onChange={set('description')} />}
         </Field>

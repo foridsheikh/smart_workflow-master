@@ -18,9 +18,11 @@ import {
   Menu,
   Search,
   Award,
+  Trophy,
   UserCheck,
   UserCircle,
   Users,
+  Wallet,
   X,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -43,7 +45,9 @@ const ADMIN_NAV = [
   { to: '/app/skills', label: 'Skills', icon: Award },
   { to: '/app/approvals', label: 'Users & Approvals', icon: UserCheck, badgeKey: 'pending' },
   { section: 'Insights' },
+  { to: '/app/rankings', label: 'Rankings', icon: Trophy },
   { to: '/app/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/app/payroll', label: 'Money & Payroll', icon: Wallet },
 ]
 
 const SUPER_ADMIN_NAV = [...ADMIN_NAV, { section: 'System' }, { to: '/app/settings/email', label: 'E-mail settings', icon: Mail }]
@@ -53,7 +57,9 @@ const EMPLOYEE_NAV = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/app/tasks', label: 'My Tasks', icon: ListTodo },
   { to: '/app/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/app/rankings', label: 'Rankings', icon: Trophy },
   { section: 'Account' },
+  { to: '/app/salary', label: 'My Salary', icon: Wallet },
   { to: '/app/profile', label: 'Profile & Skills', icon: UserCircle },
 ]
 
@@ -165,6 +171,7 @@ function useClickOutside(ref, onOutside, active) {
 }
 
 function NotificationBell() {
+  const { isAdmin } = useAuth()
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const queryClient = useQueryClient()
@@ -189,6 +196,8 @@ function NotificationBell() {
     setOpen(false)
     if (n.type?.startsWith('TASK') || n.type === 'COMMENT') navigate('/app/tasks')
     else if (n.type === 'REGISTRATION') navigate('/app/approvals')
+    else if (n.type === 'POINTS_AWARDED') navigate('/app/rankings')
+    else if (n.type === 'SALARY_RECEIPT') navigate(isAdmin ? '/app/payroll' : '/app/salary')
   }
 
   return (

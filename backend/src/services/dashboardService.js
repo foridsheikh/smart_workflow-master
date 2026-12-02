@@ -4,6 +4,9 @@ import * as taskRepository from '../repositories/taskRepository.js';
 import * as notificationRepository from '../repositories/notificationRepository.js';
 import * as employeeRepository from '../repositories/employeeRepository.js';
 import * as skillRepository from '../repositories/skillRepository.js';
+import * as rankingRepository from '../repositories/rankingRepository.js';
+import * as payrollRepository from '../repositories/payrollRepository.js';
+import { getPayPeriod } from './payrollService.js';
 
 const count = async (sql, params = []) => Number((await queryOne(sql, params)).c);
 
@@ -24,7 +27,10 @@ export const getAdminDashboard = async (user) => {
     trend,
     recentActivity,
     projectProgress,
-    departmentWorkload
+    departmentWorkload,
+    weeklyRankings,
+    payrollSummary,
+    payrollSettings
   ] = await Promise.all([
     count(`SELECT COUNT(*) AS c FROM employees e JOIN users u ON u.id = e.user_id WHERE u.role = 'EMPLOYEE' AND u.approval_status = 'APPROVED'`),
     count(`SELECT COUNT(*) AS c FROM employees e JOIN users u ON u.id = e.user_id
@@ -41,7 +47,10 @@ export const getAdminDashboard = async (user) => {
     reportRepository.getDailyTrend(14),
     reportRepository.getRecentActivity(10),
     reportRepository.getProjectProgressReport(),
-    reportRepository.getDepartmentWorkloadReport()
+    reportRepository.getDepartmentWorkloadReport(),
+    rankingRepository.getEmployeeRankings({ period: 'weekly' }),
+    payrollRepository.getSummaryStats(getPayPeriod()),
+    payrollRepository.getSettings()
   ]);
 
   const open = allTasks.filter((t) => !['COMPLETED', 'CANCELLED'].includes(t.status));
@@ -92,14 +101,21 @@ export const getAdminDashboard = async (user) => {
     trend,
     recentActivity,
     projectProgress: projectProgress.slice(0, 5),
-    departmentWorkload
+    departmentWorkload,
+    topRanked: weeklyRankings.slice(0, 3),
+    payroll: {
+      ...payrollSummary,
+      currency: payrollSettings?.currency || 'BDT',
+      autoPayEnabled: Boolean(payrollSettings?.auto_pay_enabled),
+      defaultPayDay: payrollSettings?.default_pay_day || 1
+    }
   };
 };
 
 /** Personal dashboard for an employee. */
 export const getEmployeeDashboard = async (user) => {
   const employeeId = user.employeeId;
-  const [profile, tasksByStatus, myTasks, hoursThisWeek, hoursToday, unreadNotifications, trend, recentActivity, skills] = await Promise.all([
+  const [profile, tasksByStatus, myTasks, hoursThisWeek, hoursToday, unreadNotifications, trend, recentActivity, skills, weeklyRankings, payrollSettings] = await Promise.all([
     employeeRepository.findEmployeeById(employeeId),
     reportRepository.getTaskStatusCounts(employeeId),
     taskRepository.getAllTasks({ employeeId }),
@@ -113,11 +129,14 @@ export const getEmployeeDashboard = async (user) => {
     notificationRepository.countUnread(user.id),
     reportRepository.getDailyTrend(7, employeeId),
     reportRepository.getRecentActivity(8, employeeId),
-    skillRepository.getEmployeeSkills(employeeId)
+    skillRepository.getEmployeeSkills(employeeId),
+    rankingRepository.getEmployeeRankings({ period: 'weekly' }),
+    payrollRepository.getSettings()
   ]);
 
   const weeklyCapacity = Number(profile.daily_capacity_hours) * 5;
   const open = myTasks.filter((t) => !['COMPLETED', 'CANCELLED'].includes(t.status));
+  const myRank = weeklyRankings.find((r) => r.employee_id === employeeId) || null;
 
   return {
     role: user.role,
@@ -140,6 +159,10 @@ export const getEmployeeDashboard = async (user) => {
     trend,
     recentActivity,
     skills: skills.slice(0, 6),
-    skillCount: skills.length
+    skillCount: skills.length,
+    topRanked: weeklyRankings.slice(0, 3),
+    myRank,
+    accountBalance: Number(profile.account_balance || 0),
+    currency: payrollSettings?.currency || 'BDT'
   };
 };

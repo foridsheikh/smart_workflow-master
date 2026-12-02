@@ -21,6 +21,8 @@ import reportRoutes from './routes/reportRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import rankingRoutes from './routes/rankingRoutes.js';
+import payrollRoutes from './routes/payrollRoutes.js';
 import { apiRateLimiter } from './middleware/rateLimiters.js';
 import { serveAvatar } from './controllers/attachmentController.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -78,6 +80,8 @@ app.use('/api/tasks', taskRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/rankings', rankingRoutes);
+app.use('/api/payroll', payrollRoutes);
 
 // Serve the built React app (frontend/dist) when it exists, with SPA fallback,
 // so `npm run build` + `npm start` runs the whole system from one port.

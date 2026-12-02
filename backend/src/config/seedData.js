@@ -240,24 +240,26 @@ export const populateSeedData = (db) => {
       run('INSERT OR IGNORE INTO employee_skills (employee_id, skill_id, proficiency_level) VALUES (?, ?, ?)', es);
     }
     for (const [id, name, desc, dept, start, end, membership, by] of projects) {
+      const clientNames = { 1: 'Apex Solutions', 2: 'Nova Retail Ltd', 3: 'Eastern Bank Digital' };
       run(
         `INSERT OR IGNORE INTO projects
-           (id, name, description, department_id, start_date, end_date, requires_membership, created_by)
-         VALUES (?, ?, ?, ?, DATE('now', ?), DATE('now', ?), ?, ?)`,
-        [id, name, desc, dept, start, end, membership, by]
+           (id, name, description, client_name, department_id, start_date, end_date, requires_membership, created_by)
+         VALUES (?, ?, ?, ?, ?, DATE('now', ?), DATE('now', ?), ?, ?)`,
+        [id, name, desc, clientNames[id] || null, dept, start, end, membership, by]
       );
     }
     for (const pm of projectMembers) {
       run('INSERT OR IGNORE INTO project_members (project_id, employee_id) VALUES (?, ?)', pm);
     }
+    const defaultPoints = { CRITICAL: 50, HIGH: 35, MEDIUM: 20, LOW: 10 };
     for (const [id, title, desc, project, priority, hours, deadline, status, by, created, completed = null] of tasks) {
       run(
         `INSERT OR IGNORE INTO tasks
-           (id, title, description, project_id, priority, estimated_hours, deadline, status, created_by,
+           (id, title, description, project_id, priority, points, estimated_hours, deadline, status, created_by,
             created_at, updated_at, completed_at)
-         VALUES (?, ?, ?, ?, ?, ?, DATETIME('now', ?, 'start of day', '+17 hours'), ?, ?,
+         VALUES (?, ?, ?, ?, ?, ?, ?, DATETIME('now', ?, 'start of day', '+17 hours'), ?, ?,
                  DATETIME('now', ?), DATETIME('now'), CASE WHEN ? IS NOT NULL THEN DATETIME('now', ?) END)`,
-        [id, title, desc, project, priority, hours, deadline, status, by, created, completed, completed]
+        [id, title, desc, project, priority, defaultPoints[priority] ?? 20, hours, deadline, status, by, created, completed, completed]
       );
     }
     for (const ts of taskSkills) {
@@ -276,6 +278,46 @@ export const populateSeedData = (db) => {
          VALUES (?, ?, DATE('now', ?), ?, ?)`,
         [task, emp, date, hours, desc]
       );
+    }
+    // Demo task-completion & client feedback points
+    run(`
+      INSERT INTO employee_points (employee_id, project_id, task_id, client_name, points, source, reason, awarded_by, awarded_at)
+      SELECT ta.employee_id, t.project_id, t.id, p.client_name, t.points, 'TASK_COMPLETION',
+             'Completed task: ' || t.title, 2, COALESCE(t.completed_at, DATETIME('now'))
+      FROM tasks t
+      INNER JOIN task_assignments ta ON ta.task_id = t.id AND ta.is_current = 1
+      LEFT JOIN projects p ON p.id = t.project_id
+      WHERE t.status = 'COMPLETED'
+    `, []);
+    const clientAwards = [
+      [3, 1, null, 'Apex Solutions', 25, 'CLIENT_WORK', 'Client praised backend migration speed', 2, '-2 days'],
+      [4, 2, null, 'Nova Retail Ltd', 30, 'CLIENT_WORK', 'Client approved dashboard prototype on first review', 2, '-1 days'],
+      [7, 3, null, 'Eastern Bank Digital', 20, 'CLIENT_WORK', 'Zero-defect QA sign-off from client', 1, '-3 days'],
+      [5, 1, null, 'Apex Solutions', 15, 'CLIENT_WORK', 'Fast turnaround on mobile push prototype', 2, '-3 days']
+    ];
+    for (const [empId, projId, taskId, client, pts, src, reason, by, when] of clientAwards) {
+      run(
+        `INSERT INTO employee_points (employee_id, project_id, task_id, client_name, points, source, reason, awarded_by, awarded_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, DATETIME('now', ?))`,
+        [empId, projId, taskId, client, pts, src, reason, by, when]
+      );
+    }
+    // Demo salary profiles (auto_pay_enabled stays 0 by default until admin enables it)
+    const demoPayroll = [
+      [3, 65000, 'BANK_TRANSFER', 'DBBL-1012-884321'],
+      [4, 58000, 'BANK_TRANSFER', 'BRAC-2044-119023'],
+      [5, 55000, 'BKASH', '01711-000004'],
+      [7, 48000, 'NAGAD', '01711-000006'],
+      [8, 60000, 'BANK_TRANSFER', 'CITY-3098-445512'],
+      [9, 45000, 'BANK_TRANSFER', 'EBL-5510-778890']
+    ];
+    for (const [empId, salary, method, acct] of demoPayroll) {
+      run('UPDATE employees SET monthly_salary = ?, payment_method = ?, account_number = ? WHERE id = ?', [
+        salary,
+        method,
+        acct,
+        empId
+      ]);
     }
     for (const c of comments) {
       run('INSERT INTO comments (task_id, user_id, content) VALUES (?, ?, ?)', c);
