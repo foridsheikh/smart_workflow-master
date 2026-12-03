@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { Badge, cn } from './ui'
 import {
@@ -52,8 +53,9 @@ export function ApprovalBadge({ status }) {
 
 /** Deadline with relative time; red when overdue on an open task. */
 export function Deadline({ value, overdue, done, className }) {
+  const [now] = useState(() => Date.now())
   const date = parseServerDate(value)
-  const isOverdue = overdue ?? (!done && date && date.getTime() < Date.now())
+  const isOverdue = overdue ?? (!done && date && date.getTime() < now)
   return (
     <span
       title={formatDateTime(value)}

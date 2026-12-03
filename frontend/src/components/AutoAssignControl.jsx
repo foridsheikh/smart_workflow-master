@@ -1,17 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Clock, Play, Sparkles, Timer, XCircle } from 'lucide-react'
+import { Sparkles, Timer, XCircle } from 'lucide-react'
 import { tasksApi } from '../lib/endpoints'
 import { parseServerDate, formatDateTime } from '../lib/format'
 import { Button, Field, Input, Modal, cn } from './ui'
 
 /** Calculates remaining mm:ss from a target date. */
-export function useRemainingTime(targetDate, onExpire) {
+function useRemainingTime(targetDate, onExpire) {
   const [timeLeft, setTimeLeft] = useState(() => {
     const d = parseServerDate(targetDate)
     return d ? Math.max(0, Math.floor((d.getTime() - Date.now()) / 1000)) : 0
   })
+  const onExpireRef = useRef(onExpire)
+
+  useEffect(() => {
+    onExpireRef.current = onExpire
+  }, [onExpire])
 
   useEffect(() => {
     const d = parseServerDate(targetDate)
@@ -20,8 +25,8 @@ export function useRemainingTime(targetDate, onExpire) {
     const tick = () => {
       const diff = Math.max(0, Math.floor((d.getTime() - Date.now()) / 1000))
       setTimeLeft(diff)
-      if (diff === 0 && onExpire) {
-        onExpire()
+      if (diff === 0 && onExpireRef.current) {
+        onExpireRef.current()
       }
     }
 
@@ -50,8 +55,8 @@ export function useRemainingTime(targetDate, onExpire) {
 
 /** Small badge for task cards/board when auto-assign is active. */
 export function AutoAssignBadge({ autoAssignAt }) {
-  if (!autoAssignAt) return null
   const { isExpired, formatted } = useRemainingTime(autoAssignAt)
+  if (!autoAssignAt) return null
 
   return (
     <span

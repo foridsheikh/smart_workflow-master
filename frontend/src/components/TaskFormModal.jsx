@@ -58,6 +58,7 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
     return initial
   })
   const [touched, setTouched] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
 
   const projects = useQuery({ queryKey: ['projects'], queryFn: () => projectsApi.list() })
   const skills = useQuery({ queryKey: ['skills'], queryFn: skillsApi.list })
@@ -68,7 +69,7 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
     if (!form.projectId) errors.projectId = 'Choose a project'
     if (!(Number(form.estimatedHours) > 0)) errors.estimatedHours = 'Must be greater than 0'
     if (!form.deadline) errors.deadline = 'Deadline is required'
-    else if (new Date(form.deadline).getTime() <= Date.now()) errors.deadline = 'Deadline must be in the future'
+    else if (new Date(form.deadline).getTime() <= now) errors.deadline = 'Deadline must be in the future'
   }
 
   const mutation = useMutation({
@@ -84,20 +85,25 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
     },
   })
 
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const set = (key) => (e) => {
+    if (key === 'deadline') setNow(Date.now())
+    setForm({ ...form, [key]: e.target.value })
+  }
   const setSkill = (index, key, value) =>
     setForm({ ...form, requiredSkills: form.requiredSkills.map((s, i) => (i === index ? { ...s, [key]: value } : s)) })
   const usedSkillIds = new Set(form.requiredSkills.map((s) => s.skillId))
 
   const submit = (e) => {
     e.preventDefault()
+    const submitTime = Date.now()
+    setNow(submitTime)
     setTouched(true)
     const hasErrors =
       form.title.trim().length < 2 ||
       !form.projectId ||
       !(Number(form.estimatedHours) > 0) ||
       !form.deadline ||
-      new Date(form.deadline).getTime() <= Date.now()
+      new Date(form.deadline).getTime() <= submitTime
     if (hasErrors) return
     const payload = {
       title: form.title.trim(),

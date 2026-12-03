@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+
+const CURRENT_YEAR = new Date().getFullYear()
 import {
   ArrowRight,
   BarChart3,
@@ -462,7 +464,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6">
           <Logo subtitle={false} />
           <p className="text-center">
-            Smart Workflow &amp; Task Allocation System · University project · {new Date().getFullYear()}
+            Smart Workflow &amp; Task Allocation System · University project · {CURRENT_YEAR}
             <span className="mt-1 block text-xs text-slate-400">
               Crafted by{' '}
               <a href="https://github.com/forid0000" rel="author" target="_blank" className="hover:text-brand-700">

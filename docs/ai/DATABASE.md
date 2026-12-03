@@ -7,6 +7,7 @@ SQLite (via `sql.js`, WebAssembly). File: `backend/data/<DB_FILE>` (default `sma
 ```mermaid
 erDiagram
     USERS ||--o| EMPLOYEES : "has profile"
+    USERS ||--o{ PASSWORD_RESETS : requests
     DEPARTMENTS ||--o{ EMPLOYEES : employs
     DEPARTMENTS ||--o{ PROJECTS : owns
     EMPLOYEES ||--o{ EMPLOYEE_SKILLS : holds
@@ -23,7 +24,20 @@ erDiagram
     TASKS ||--o{ COMMENTS : ""
     USERS ||--o{ COMMENTS : writes
     TASKS ||--o{ TASK_HISTORY : audit
+    TASKS ||--o{ ATTACHMENTS : "has files"
     USERS ||--o{ NOTIFICATIONS : receives
+    USERS ||--o{ EMAIL_OUTBOX : triggers
+    EMPLOYEES ||--o{ EMPLOYEE_POINTS : earns
+    PROJECTS ||--o{ EMPLOYEE_POINTS : "client work"
+    TASKS ||--o{ EMPLOYEE_POINTS : "task points"
+    EMPLOYEES ||--o{ SALARY_PAYMENTS : receives
+    EMAIL_OUTBOX ||--o| SALARY_PAYMENTS : "receipt mail"
+    EMAIL_SETTINGS {
+        int id PK
+    }
+    PAYROLL_SETTINGS {
+        int id PK
+    }
 ```
 
 ## Tables
@@ -31,13 +45,13 @@ erDiagram
 | Table | Purpose | Notable columns / constraints |
 | --- | --- | --- |
 | `users` | Login identity | `email` UNIQUE; `role` ∈ SUPER_ADMIN/ADMIN/EMPLOYEE; `approval_status` ∈ PENDING/APPROVED/REJECTED; `is_active` |
-| `employees` | Profile (1:1 with user) | `employee_code` UNIQUE (`EMP###`); `daily_capacity_hours` 0 to 24; `department_id` SET NULL on delete |
+| `employees` | Profile (1:1 with user) | `employee_code` UNIQUE (`EMP###`); `daily_capacity_hours` 0 to 24; `department_id` SET NULL on delete; `monthly_salary`, `pay_day`, `auto_pay_enabled`, `payment_method`, `account_number`, `account_balance`, `last_paid_at` |
 | `departments` | Org units | `name` UNIQUE, `is_active` |
 | `skills` | Catalogue | `name` UNIQUE, `category` |
 | `employee_skills` | Employee ↔ skill | PK(employee, skill); `numeric_score` **generated** from level (25/50/75/100) |
-| `projects` | Group tasks | `requires_membership` restricts allocation to members; `is_archived` soft delete |
+| `projects` | Group tasks | `client_name`, `requires_membership` restricts allocation to members; `is_archived` soft delete |
 | `project_members` | Project ↔ employee | PK(project, employee) |
-| `tasks` | Work items | `priority`, `status` (CHECK), `estimated_hours > 0`, `deadline` (UTC), `completed_at` |
+| `tasks` | Work items | `priority`, `points`, `status` (CHECK), `estimated_hours > 0`, `deadline` (UTC), `completed_at`, `auto_assign_at` |
 | `task_skills` | Requirements | PK(task, skill); generated `min_numeric_score` |
 | `task_assignments` | Assignment history | `is_current`; **partial unique index**: at most one current assignment per task |
 | `work_logs` | Time tracking | `hours_worked` 0 to 24; `work_date` `YYYY-MM-DD` |
@@ -45,6 +59,12 @@ erDiagram
 | `task_history` | Audit trail | `action`, `details`, `actor_id` |
 | `notifications` | In-app inbox | `type`, `is_read` |
 | `attachments` | Files on tasks | `original_name` (display only), `stored_name` (random, UNIQUE), `mime_type`, `size_bytes`; cascades with the task |
+| `email_settings` | Global SMTP/LOG config | Singleton (`id = 1`), AES-256-GCM encrypted SMTP password |
+| `email_outbox` | Transactional e-mail log | `event_type`, `status` (PENDING/SENT/FAILED), `attempts`, `next_attempt_at` |
+| `password_resets` | One-time reset tokens | `token_hash` (SHA-256, UNIQUE), `expires_at`, `used_at` |
+| `employee_points` | Ranking / client points | `points`, `source` (`TASK_COMPLETION`, `CLIENT_WORK`, `BONUS`, `ADJUSTMENT`), `awarded_at` |
+| `payroll_settings` | Global payroll config | Singleton (`id = 1`), `auto_pay_enabled`, `default_pay_day`, `currency`, `company_name` |
+| `salary_payments` | Salary & bonus receipts | `receipt_number` UNIQUE, partial unique index preventing duplicate `MONTHLY_SALARY` per `(employee_id, pay_period)` |
 
 All foreign keys are enforced (`PRAGMA foreign_keys = ON`). Deleting a task cascades to its skills, assignments, logs, comments and history.
 
@@ -58,6 +78,8 @@ All foreign keys are enforced (`PRAGMA foreign_keys = ON`). Deleting a task casc
 | 2 | `tasks.completed_at`; one-current-assignment unique index; extra indexes; replaces the broken legacy seed password hash with a real bcrypt hash of `password123` |
 | 3 | `users.avatar_file`; `attachments` table + index (file uploads) |
 | 4 | `users.password_changed_at` (session revocation); `email_settings` (single row, id = 1), `email_outbox` (+ status/next-attempt index), `password_resets` (SHA-256 token hashes) |
+| 5 | `tasks.auto_assign_at` + partial index `idx_tasks_auto_assign` for scheduled background auto-assignment |
+| 6 | `projects.client_name`, `tasks.points`, employee payroll columns (`monthly_salary`, `pay_day`, `auto_pay_enabled`, `payment_method`, `account_number`, `account_balance`, `last_paid_at`), `employee_points`, `payroll_settings`, `salary_payments`, plus backfill of completion points |
 
 **Adding a change:** append a new function to `migrations`, never edit a released one. `GET /api/health` reports `schemaVersion`.
 
