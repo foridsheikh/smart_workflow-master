@@ -7,8 +7,8 @@ import * as userRepository from '../repositories/userRepository.js';
 import * as notificationRepository from '../repositories/notificationRepository.js';
 import * as workLogRepository from '../repositories/workLogRepository.js';
 import * as rankingRepository from '../repositories/rankingRepository.js';
+import { env } from '../config/env.js';
 import { calculateTaskRecommendations } from './allocationEngine.js';
-import { scheduleTimeoutCheck } from './autoAssignWorker.js';
 import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { toSqlDate, toSqlDateTime, fromSqlDateTime } from '../utils/dates.js';
 import * as attachmentRepository from '../repositories/attachmentRepository.js';
@@ -144,7 +144,6 @@ export const createTask = (data, user) =>
         `Auto-assignment scheduled in ${delayMinutes} minute(s) (at ${autoAssignAt})`,
         tx
       );
-      scheduleTimeoutCheck(fromSqlDateTime(autoAssignAt).getTime() - Date.now());
     }
 
     return taskRepository.getTaskById(taskId, tx);
@@ -185,6 +184,7 @@ export const updateTask = (taskId, data, user) =>
     if (autoAssignAtUpdated !== undefined) {
       if (autoAssignAtUpdated) {
         const mins = Math.max(1, Math.round((fromSqlDateTime(autoAssignAtUpdated).getTime() - Date.now()) / 60000));
+        await taskRepository.setAutoAssignAt(taskId, autoAssignAtUpdated, tx);
         await taskRepository.addHistory(
           taskId,
           user.id,
@@ -192,8 +192,8 @@ export const updateTask = (taskId, data, user) =>
           `Auto-assignment scheduled in ${mins} minute(s) (at ${autoAssignAtUpdated})`,
           tx
         );
-        scheduleTimeoutCheck(fromSqlDateTime(autoAssignAtUpdated).getTime() - Date.now());
       } else {
+        await taskRepository.clearAutoAssignAt(taskId, tx);
         await taskRepository.addHistory(
           taskId,
           user.id,
@@ -304,7 +304,7 @@ export const changeStatus = (taskId, newStatus, note, user) =>
 
 // ------------------------------------------------------------------ assignment
 
-const assignWithin = async (tx, task, employeeId, adminUser, { force, reason, action }) => {
+const assignWithin = async (tx, task, employeeId, adminUser, { force, reason, action, historyNote } = {}) => {
   const emp = await assertAssignableEmployee(employeeId, tx);
   const rec = await assertEligible(task.id, employeeId, force, tx);
 
@@ -319,7 +319,7 @@ const assignWithin = async (tx, task, employeeId, adminUser, { force, reason, ac
 
   const details = previous
     ? `Reassigned from ${describeEmployee(previous)} to ${describeEmployee(emp)}${reason ? `. Reason: ${reason}` : ''}`
-    : `Assigned to ${describeEmployee(emp)} (score ${rec.totalScore})`;
+    : `Assigned to ${describeEmployee(emp)} (score ${rec.totalScore})${historyNote ? ` ${historyNote}` : ''}`;
   await taskRepository.addHistory(task.id, actorId, action, `${details}${force && !rec.isEligible ? ' [override]' : ''}`, tx);
 
   await notificationRepository.createNotification(
@@ -377,16 +377,22 @@ export const unassignTask = (taskId, reason, adminUser) =>
     return taskRepository.getTaskById(taskId, tx);
   });
 
-/** Picks the highest-scoring eligible employee and assigns them in one atomic step. */
-export const autoAssignTask = (taskId, adminUser) =>
-  withTransaction(async (tx) => {
-    const task = await loadAssignableTask(taskId, tx);
-    if (task.assigned_employee_id) throw conflict('Task is already assigned. Use reassignment instead.');
-    const { recommendations } = await calculateTaskRecommendations(taskId, tx);
-    const best = recommendations.find((r) => r.isEligible);
-    if (!best) throw conflict('No eligible employee found for this task. Review the required skills or add project members.');
-    return assignWithin(tx, task, best.employeeId, adminUser, { force: false, action: 'AUTO_ASSIGNED' });
-  });
+/**
+ * Queues a task for deferred auto-assignment instead of assigning immediately.
+ * Actual candidate evaluation and assignment happen when the n8n scheduler
+ * triggers POST /api/n8n/auto-assign once the delay has elapsed.
+ */
+export const autoAssignTask = async (taskId, adminUser, { delayMinutes } = {}) => {
+  const effectiveDelay = delayMinutes ?? env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES;
+  const task = await scheduleTaskAutoAssign(taskId, { delayMinutes: effectiveDelay }, adminUser);
+  return {
+    scheduled: true,
+    taskId: task.id,
+    delayMinutes: effectiveDelay,
+    autoAssignAt: task.auto_assign_at,
+    task
+  };
+};
 
 export const scheduleTaskAutoAssign = (taskId, { delayMinutes, autoAssignAt }, adminUser) =>
   withTransaction(async (tx) => {
@@ -414,7 +420,6 @@ export const scheduleTaskAutoAssign = (taskId, { delayMinutes, autoAssignAt }, a
       tx
     );
 
-    scheduleTimeoutCheck(fromSqlDateTime(targetTime).getTime() - Date.now());
     return taskRepository.getTaskById(taskId, tx);
   });
 
@@ -422,7 +427,9 @@ export const cancelTaskAutoAssign = (taskId, adminUser) =>
   withTransaction(async (tx) => {
     const task = await taskRepository.getTaskById(taskId, tx);
     if (!task) throw notFound('Task not found');
-    if (!task.auto_assign_at) throw badRequest('No auto-assignment is scheduled for this task.');
+    if (!task.auto_assign_at && !task.auto_assign_paused) {
+      throw badRequest('No auto-assignment is scheduled for this task.');
+    }
 
     await taskRepository.clearAutoAssignAt(taskId, tx);
     await taskRepository.addHistory(
@@ -435,70 +442,235 @@ export const cancelTaskAutoAssign = (taskId, adminUser) =>
     return taskRepository.getTaskById(taskId, tx);
   });
 
+const applyAutoAssignMatch = async (tx, task, best, attemptNumber, maxBackfires, { finalAttempt = false } = {}) => {
+  const historyNote = finalAttempt
+    ? `[final check after ${maxBackfires} backfires: score ${best.totalScore}, workload ${best.workload.workloadPercentage}%]`
+    : undefined;
+  const res = await assignWithin(
+    tx,
+    task,
+    best.employeeId,
+    { id: task.created_by },
+    { force: false, action: 'AUTO_ASSIGNED', historyNote }
+  );
+
+  const adminIds = await userRepository.listAdminUserIds(tx);
+  await notificationRepository.notifyMany(
+    adminIds,
+    finalAttempt ? 'Task auto-assigned (final attempt)' : 'Task auto-assigned',
+    finalAttempt
+      ? `"${task.title}" was assigned to ${best.employeeName} (score: ${best.totalScore}, workload: ${best.workload.workloadPercentage}%) after ${maxBackfires} backfires.`
+      : `"${task.title}" was automatically assigned to ${best.employeeName} (score: ${best.totalScore}) on check #${attemptNumber}.`,
+    'TASK_ASSIGNED',
+    tx
+  );
+
+  return {
+    ...res,
+    taskTitle: task.title,
+    outcome: 'ASSIGNED',
+    attempt: attemptNumber,
+    backfireCount: Number(task.auto_assign_attempts || 0),
+    maxBackfires,
+    nextAutoAssignAt: null,
+    reason: finalAttempt ? `Assigned on final attempt after ${maxBackfires} backfires` : 'Ideal match found'
+  };
+};
+
+const applyAutoAssignDefer = async (tx, task, reason, backfireDelayMinutes, maxBackfires) => {
+  const currentAttempts = Number(task.auto_assign_attempts || 0);
+  const nextAttempts = currentAttempts + 1;
+  const nextTime = toSqlDateTime(new Date(Date.now() + backfireDelayMinutes * 60 * 1000));
+
+  await taskRepository.deferAutoAssign(task.id, nextTime, nextAttempts, reason, tx);
+  await taskRepository.addHistory(
+    task.id,
+    task.created_by,
+    'AUTO_ASSIGN_DEFERRED',
+    `Backfire #${nextAttempts}/${maxBackfires}: ${reason}. Deferred ${backfireDelayMinutes} minute(s) until ${nextTime}.`,
+    tx
+  );
+
+  return {
+    taskId: task.id,
+    taskTitle: task.title,
+    outcome: 'DEFERRED',
+    attempt: currentAttempts + 1,
+    backfireCount: nextAttempts,
+    maxBackfires,
+    nextAutoAssignAt: nextTime,
+    reason
+  };
+};
+
+const applyAutoAssignPause = async (tx, task, pauseReason, maxBackfires) => {
+  const currentAttempts = Number(task.auto_assign_attempts || 0);
+  const attemptNumber = currentAttempts + 1;
+  await taskRepository.pauseAutoAssign(task.id, pauseReason, tx);
+  await taskRepository.addHistory(task.id, task.created_by, 'AUTO_ASSIGN_PAUSED', pauseReason, tx);
+
+  const adminIds = await userRepository.listAdminUserIds(tx);
+  await notificationRepository.notifyMany(
+    adminIds,
+    'Auto-assignment paused (manual needed)',
+    `"${task.title}" was paused after ${maxBackfires} retries because no eligible employees were available. Manual assignment required.`,
+    'TASK_UNASSIGNED',
+    tx
+  );
+
+  return {
+    taskId: task.id,
+    taskTitle: task.title,
+    outcome: 'PAUSED_FOR_MANUAL',
+    attempt: attemptNumber,
+    backfireCount: currentAttempts,
+    maxBackfires,
+    nextAutoAssignAt: null,
+    reason: pauseReason
+  };
+};
+
+export const getDueAutoAssignCandidates = async () => {
+  const dueTasks = await taskRepository.getDueAutoAssignTasks();
+  const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
+  const backfireDelayMinutes = env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES;
+  const minIdealScore = env.AUTO_ASSIGN_MIN_IDEAL_SCORE;
+
+  const items = [];
+  for (const item of dueTasks) {
+    const task = await taskRepository.getTaskById(item.id);
+    if (!task || task.status !== 'PENDING' || task.assigned_employee_id || task.auto_assign_paused) continue;
+    const recs = await calculateTaskRecommendations(task.id);
+    const best = recs.recommendations.find((r) => r.isEligible) || null;
+    const isIdealMatch = Boolean(best && best.workload.workloadPercentage < 100 && best.totalScore >= minIdealScore);
+    const currentAttempts = Number(task.auto_assign_attempts || 0);
+    items.push({
+      taskId: task.id,
+      taskTitle: task.title,
+      priority: task.priority,
+      autoAssignAt: task.auto_assign_at,
+      autoAssignAttempts: currentAttempts,
+      maxBackfires,
+      backfireDelayMinutes,
+      minIdealScore,
+      eligibleCount: recs.eligibleCount,
+      bestCandidate: best
+        ? {
+            employeeId: best.employeeId,
+            employeeName: best.employeeName,
+            totalScore: best.totalScore,
+            workloadPercentage: best.workload.workloadPercentage
+          }
+        : null,
+      isIdealMatch,
+      canBackfire: currentAttempts < maxBackfires
+    });
+  }
+  return items;
+};
+
+export const n8nAssignDueTask = (taskId, { employeeId, finalAttempt = false } = {}) =>
+  withTransaction(async (tx) => {
+    const task = await loadAssignableTask(taskId, tx);
+    if (task.assigned_employee_id) throw conflict('Task is already assigned.');
+    if (task.status !== 'PENDING') throw conflict('Only pending tasks can be auto-assigned.');
+
+    const { recommendations } = await calculateTaskRecommendations(taskId, tx);
+    const chosen = employeeId
+      ? recommendations.find((r) => r.isEligible && r.employeeId === employeeId)
+      : recommendations.find((r) => r.isEligible);
+    if (!chosen) throw conflict('No eligible candidate available for this task.');
+
+    const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
+    const attemptNumber = Number(task.auto_assign_attempts || 0) + 1;
+    return applyAutoAssignMatch(tx, task, chosen, attemptNumber, maxBackfires, { finalAttempt });
+  });
+
+export const n8nDeferDueTask = (taskId, { reason, delayMinutes } = {}) =>
+  withTransaction(async (tx) => {
+    const task = await loadAssignableTask(taskId, tx);
+    if (task.assigned_employee_id) throw conflict('Task is already assigned.');
+    if (task.status !== 'PENDING') throw conflict('Only pending tasks can be deferred.');
+
+    const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
+    const currentAttempts = Number(task.auto_assign_attempts || 0);
+    if (currentAttempts >= maxBackfires) {
+      throw conflict(`Task has already reached the maximum of ${maxBackfires} backfires.`);
+    }
+
+    const mins = delayMinutes ?? env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES;
+    const effectiveReason = reason || 'No ideal candidate available right now';
+    return applyAutoAssignDefer(tx, task, effectiveReason, mins, maxBackfires);
+  });
+
+export const n8nPauseDueTask = (taskId, { reason } = {}) =>
+  withTransaction(async (tx) => {
+    const task = await loadAssignableTask(taskId, tx);
+    if (task.assigned_employee_id) throw conflict('Task is already assigned.');
+    if (task.status !== 'PENDING') throw conflict('Only pending tasks can be paused.');
+
+    const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
+    const attemptNumber = Number(task.auto_assign_attempts || 0) + 1;
+    const pauseReason =
+      reason ||
+      `Paused after ${attemptNumber} checks (${maxBackfires} backfires): no eligible candidates matched required skills or project membership.`;
+    return applyAutoAssignPause(tx, task, pauseReason, maxBackfires);
+  });
+
 export const processDueAutoAssignments = async () => {
   const dueTasks = await taskRepository.getDueAutoAssignTasks();
   if (!dueTasks.length) return [];
 
+  const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
+  const backfireDelayMinutes = env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES;
+  const minIdealScore = env.AUTO_ASSIGN_MIN_IDEAL_SCORE;
+
   const results = [];
   for (const item of dueTasks) {
     try {
-      const assigned = await withTransaction(async (tx) => {
+      const outcome = await withTransaction(async (tx) => {
         const task = await taskRepository.getTaskById(item.id, tx);
-        if (!task || task.status !== 'PENDING' || task.assigned_employee_id) {
+        if (!task || task.status !== 'PENDING' || task.assigned_employee_id || task.auto_assign_paused) {
           await taskRepository.clearAutoAssignAt(item.id, tx);
           return null;
         }
+
+        const currentAttempts = Number(task.auto_assign_attempts || 0);
+        const attemptNumber = currentAttempts + 1;
 
         const { recommendations } = await calculateTaskRecommendations(item.id, tx);
         const best = recommendations.find((r) => r.isEligible);
-        if (!best) {
-          await taskRepository.clearAutoAssignAt(item.id, tx);
-          await taskRepository.addHistory(
-            item.id,
-            item.created_by,
-            'AUTO_ASSIGN_FAILED',
-            'Scheduled auto-assignment failed: No eligible candidates were available.',
-            tx
-          );
-          const adminIds = await userRepository.listAdminUserIds(tx);
-          await notificationRepository.notifyMany(
-            adminIds,
-            'Auto-assignment failed',
-            `Could not auto-assign "${task.title}": no eligible employees available.`,
-            'TASK_UNASSIGNED',
-            tx
-          );
-          return null;
+        const isIdeal = Boolean(best && best.workload.workloadPercentage < 100 && best.totalScore >= minIdealScore);
+
+        if (isIdeal) {
+          return applyAutoAssignMatch(tx, task, best, attemptNumber, maxBackfires, { finalAttempt: false });
         }
 
-        const res = await assignWithin(
-          tx,
-          task,
-          best.employeeId,
-          { id: item.created_by },
-          { force: false, action: 'AUTO_ASSIGNED' }
-        );
+        if (currentAttempts < maxBackfires) {
+          const reason = !best
+            ? 'No eligible candidate available right now'
+            : best.workload.workloadPercentage >= 100
+              ? `Best candidate (${best.employeeName}) is currently overloaded (${best.workload.workloadPercentage}% workload)`
+              : `Best candidate (${best.employeeName}) score (${best.totalScore}) is below ${minIdealScore}`;
+          return applyAutoAssignDefer(tx, task, reason, backfireDelayMinutes, maxBackfires);
+        }
 
-        const adminIds = await userRepository.listAdminUserIds(tx);
-        await notificationRepository.notifyMany(
-          adminIds,
-          'Task auto-assigned',
-          `"${task.title}" was automatically assigned to ${best.employeeName} (score: ${best.totalScore}) after scheduled timer.`,
-          'TASK_ASSIGNED',
-          tx
-        );
+        if (best) {
+          return applyAutoAssignMatch(tx, task, best, attemptNumber, maxBackfires, { finalAttempt: true });
+        }
 
-        return res;
+        const pauseReason = `Paused after ${attemptNumber} checks (${maxBackfires} backfires): no eligible candidates matched required skills or project membership.`;
+        return applyAutoAssignPause(tx, task, pauseReason, maxBackfires);
       });
 
-      if (assigned) {
-        results.push(assigned);
+      if (outcome) {
+        results.push(outcome);
       }
     } catch (err) {
       console.error(`[AutoAssign] Error processing task #${item.id}:`, err.message);
       try {
-        await taskRepository.clearAutoAssignAt(item.id);
-      } catch (e) {
+        await taskRepository.pauseAutoAssign(item.id, `Paused due to processing error: ${err.message}`);
+      } catch {
         // ignore
       }
     }

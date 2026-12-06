@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, BarChart3, Bell, Building2, CornerDownLeft, FolderKanban, LayoutDashboard, ListTodo, Mail, Search, Trophy, UserCheck, UserCircle, Users, Award, Wallet } from 'lucide-react'
+import { ArrowRight, BarChart3, Bell, Building2, CornerDownLeft, FolderKanban, LayoutDashboard, ListTodo, Mail, Search, Trophy, UserCheck, UserCircle, Users, Award } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { employeesApi, projectsApi, tasksApi } from '../lib/endpoints'
 import { STATUS_META } from '../lib/format'
@@ -21,8 +21,6 @@ const PAGES = [
   { label: 'Users & approvals', to: '/app/approvals', icon: UserCheck, admin: true },
   { label: 'Rankings & leaderboard', to: '/app/rankings', icon: Trophy },
   { label: 'Reports', to: '/app/reports', icon: BarChart3, admin: true },
-  { label: 'Money & Payroll', to: '/app/payroll', icon: Wallet, admin: true },
-  { label: 'My Salary & Receipts', to: '/app/salary', icon: Wallet },
   { label: 'E-mail settings', to: '/app/settings/email', icon: Mail, superAdmin: true },
   { label: 'Notifications', to: '/app/notifications', icon: Bell },
   { label: 'My profile', to: '/app/profile', icon: UserCircle },

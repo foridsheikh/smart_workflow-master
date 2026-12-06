@@ -7,9 +7,9 @@ Automated integration tests, static linting, and production build checks are exe
 
 - **Test Suite Location:** `backend/tests/`
 - **Runner Command:** `npm test` (runs `node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand`)
-- **Isolation:** Each test suite runs against an in-memory SQLite database (`DB_FILE=:memory:`) initialized with full migrations (v6) and seed data.
+- **Isolation:** Each test suite runs against an in-memory SQLite database (`DB_FILE=:memory:`) initialized with full migrations (v7) and seed data.
 
-### Test Suite Execution Summary (12 Suites, 121 Tests Passed)
+### Test Suite Execution Summary (11 Suites, 115 Tests Passed)
 
 | # | Suite File | Tests | Coverage Summary |
 | --- | --- | ---: | --- |
@@ -24,10 +24,9 @@ Automated integration tests, static linting, and production build checks are exe
 | 9 | `tests/uploads.test.js` | 18 | Task attachments (validation, size/type limits, access control, cleanup), avatars, role changes |
 | 10 | `tests/email.test.js` | 16 | Super-admin SMTP/LOG settings, encryption, transactional outbox, retries, forgot/reset password |
 | 11 | `tests/rankings.test.js` | 5 | Daily/weekly/all-time leaderboards, client points, completion point award & reopen revocation |
-| 12 | `tests/payroll.test.js` | 6 | Payroll settings, manual/auto payments, duplicate prevention, month-end day clamping, receipts |
-| **Total** | **12 Test Suites** | **121** | **All 121 tests passing** |
+| **Total** | **11 Test Suites** | **115** | **All 115 tests passing** |
 
 ## 2. Frontend Static Analysis & Production Build
 
-- **Linter Command:** `npm run lint` (`oxlint` across 54 files in `frontend/src/`) — **0 errors, 0 warnings**
+- **Linter Command:** `npm run lint` (`oxlint` across 51 files in `frontend/src/`) — **0 errors, 0 warnings**
 - **Build Command:** `npm run build` (`vite build`) — verifies clean bundling into `frontend/dist/`

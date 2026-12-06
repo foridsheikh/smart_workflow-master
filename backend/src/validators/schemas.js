@@ -256,6 +256,24 @@ export const scheduleAutoAssignSchema = z
     message: 'Either delayMinutes or autoAssignAt must be provided'
   });
 
+export const autoAssignQueueSchema = z.object({
+  delayMinutes: z.coerce.number().int().min(1, 'Delay must be at least 1 minute').max(10080, 'Delay cannot exceed 7 days').optional()
+});
+
+export const n8nAssignTaskSchema = z.object({
+  employeeId: optionalId('Employee'),
+  finalAttempt: z.boolean().optional().default(false)
+});
+
+export const n8nDeferTaskSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+  delayMinutes: z.coerce.number().int().min(1).max(10080).optional()
+});
+
+export const n8nPauseTaskSchema = z.object({
+  reason: z.string().trim().max(500).optional()
+});
+
 export const workLogSchema = z.object({
   workDate: dateOnly('Work date'),
   hoursWorked: z.coerce.number().positive('Hours worked must be greater than 0').max(24, 'Hours worked cannot exceed 24'),
@@ -345,62 +363,4 @@ export const awardPointsSchema = z.object({
     .refine((v) => v !== 0, 'Points cannot be 0'),
   source: z.enum(POINT_SOURCES).optional().default('CLIENT_WORK'),
   reason: trimmed(2, 'Reason is required').max(300)
-});
-
-// ---- payroll & money management
-
-export const PAYMENT_METHODS = ['BANK_TRANSFER', 'BKASH', 'NAGAD', 'ROCKET', 'CASH', 'CHECK', 'OTHER'];
-export const PAYMENT_TYPES = ['MONTHLY_SALARY', 'BONUS', 'ADVANCE', 'REIMBURSEMENT', 'ADJUSTMENT'];
-export const CURRENCIES = ['BDT', 'USD', 'EUR', 'GBP', 'INR'];
-
-export const payrollSettingsSchema = z.object({
-  autoPayEnabled: z.boolean(),
-  defaultPayDay: z.coerce.number().int().min(1, 'Pay day must be between 1 and 31').max(31, 'Pay day must be between 1 and 31'),
-  currency: z.enum(CURRENCIES).default('BDT'),
-  companyName: trimmed(1, 'Company name is required').max(120),
-  sendReceiptEmail: z.boolean().default(true)
-});
-
-export const employeePayrollSchema = z.object({
-  monthlySalary: z.coerce.number().min(0, 'Monthly salary cannot be negative').max(100000000).optional(),
-  payDay: z.preprocess(
-    (v) => (v === '' || v === undefined ? null : v),
-    z.coerce.number().int().min(1, 'Pay day must be between 1 and 31').max(31, 'Pay day must be between 1 and 31').nullable()
-  ).optional(),
-  autoPayEnabled: z.boolean().optional(),
-  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
-  accountNumber: z.string().trim().max(120).optional().nullable().transform((v) => (v ? v : null))
-});
-
-export const createPaymentSchema = z
-  .object({
-    employeeId: id('Employee'),
-    payPeriod: z
-      .string()
-      .trim()
-      .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Pay period must be YYYY-MM'),
-    paymentType: z.enum(PAYMENT_TYPES).default('MONTHLY_SALARY'),
-    baseAmount: z.coerce.number().min(0, 'Base amount cannot be negative').max(100000000).default(0),
-    bonusAmount: z.coerce.number().min(0, 'Bonus amount cannot be negative').max(100000000).default(0),
-    deductionAmount: z.coerce.number().min(0, 'Deduction cannot be negative').max(100000000).default(0),
-    paymentMethod: z.enum(PAYMENT_METHODS).optional(),
-    accountNumber: z.string().trim().max(120).optional().nullable().transform((v) => (v ? v : null)),
-    notes: z.string().trim().max(500).optional().nullable().transform((v) => (v ? v : null)),
-    sendEmailReceipt: z.boolean().optional().default(true)
-  })
-  .refine((d) => d.baseAmount + d.bonusAmount - d.deductionAmount > 0, {
-    message: 'Net payment amount must be greater than 0',
-    path: ['baseAmount']
-  });
-
-export const paymentListQuerySchema = z.object({
-  employeeId: optionalId('Employee'),
-  payPeriod: z
-    .string()
-    .trim()
-    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-    .optional(),
-  paymentType: z.enum(PAYMENT_TYPES).optional(),
-  search: z.string().trim().max(100).optional(),
-  limit: z.coerce.number().int().positive().max(200).optional().default(100)
 });

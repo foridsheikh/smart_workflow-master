@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Briefcase, Building2, Clock, KeyRound, ListTodo, Mail, Pencil, Phone, Power, Award, Timer, Trophy, Wallet } from 'lucide-react'
+import { Briefcase, Building2, Clock, KeyRound, ListTodo, Mail, Pencil, Phone, Power, Award, Timer, Trophy } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { adminApi, departmentsApi, employeesApi } from '../../lib/endpoints'
-import { formatDate, formatMoney, hours, ordinal, workloadTone } from '../../lib/format'
+import { formatDate, hours, workloadTone } from '../../lib/format'
 import {
   Avatar,
   Badge,
@@ -136,33 +136,16 @@ function EmployeeDetail({ employee }) {
           </Card>
 
           <Card>
-            <CardHeader title="Performance & Payroll" icon={Wallet} />
+            <CardHeader title="Performance" icon={Trophy} />
             <dl className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between">
                 <dt className="flex items-center gap-1.5 text-slate-500"><Trophy className="size-4 text-amber-500" /> Total Work Points</dt>
                 <dd className="font-bold text-brand-700 tabular-nums">{employee.total_points ?? 0} pts</dd>
               </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-slate-500">Monthly Salary</dt>
-                <dd className="font-semibold text-slate-900 tabular-nums">{formatMoney(employee.monthly_salary || 0)}</dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-slate-500">Credited Balance</dt>
-                <dd className="font-semibold text-emerald-700 tabular-nums">{formatMoney(employee.account_balance || 0)}</dd>
-              </div>
-              {employee.pay_day && (
-                <div className="flex items-center justify-between">
-                  <dt className="text-slate-500">Custom Pay Day</dt>
-                  <dd className="font-medium text-slate-800">{ordinal(employee.pay_day)} / month</dd>
-                </div>
-              )}
             </dl>
-            <div className="mt-4 flex gap-2">
-              <Button size="sm" variant="secondary" to="/app/payroll" className="flex-1">
-                Manage Payroll
-              </Button>
-              <Button size="sm" variant="ghost" to="/app/rankings">
-                Rankings
+            <div className="mt-4">
+              <Button size="sm" variant="secondary" to="/app/rankings" className="w-full">
+                View Rankings
               </Button>
             </div>
           </Card>

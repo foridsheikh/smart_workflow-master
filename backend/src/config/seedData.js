@@ -302,23 +302,6 @@ export const populateSeedData = (db) => {
         [empId, projId, taskId, client, pts, src, reason, by, when]
       );
     }
-    // Demo salary profiles (auto_pay_enabled stays 0 by default until admin enables it)
-    const demoPayroll = [
-      [3, 65000, 'BANK_TRANSFER', 'DBBL-1012-884321'],
-      [4, 58000, 'BANK_TRANSFER', 'BRAC-2044-119023'],
-      [5, 55000, 'BKASH', '01711-000004'],
-      [7, 48000, 'NAGAD', '01711-000006'],
-      [8, 60000, 'BANK_TRANSFER', 'CITY-3098-445512'],
-      [9, 45000, 'BANK_TRANSFER', 'EBL-5510-778890']
-    ];
-    for (const [empId, salary, method, acct] of demoPayroll) {
-      run('UPDATE employees SET monthly_salary = ?, payment_method = ?, account_number = ? WHERE id = ?', [
-        salary,
-        method,
-        acct,
-        empId
-      ]);
-    }
     for (const c of comments) {
       run('INSERT INTO comments (task_id, user_id, content) VALUES (?, ?, ?)', c);
     }

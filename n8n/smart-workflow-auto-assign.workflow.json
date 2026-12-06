@@ -1,0 +1,900 @@
+{
+  "name": "Smart Workflow — Auto-Assign & 2-Backfire Router",
+  "nodes": [
+    {
+      "id": "swta-note-stage1",
+      "name": "Note: Triggers & Config",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        100,
+        80
+      ],
+      "parameters": {
+        "content": "### 1. Triggers & Backend Config\nSchedule pokes every 2 min, or call Webhook POST. Edit `backendUrl` in **Config: Backend URL** for your tunnel/server.",
+        "width": 780,
+        "height": 480,
+        "color": 5
+      }
+    },
+    {
+      "id": "swta-note-stage2",
+      "name": "Note: Conditions & Backfire",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -40
+      ],
+      "parameters": {
+        "content": "### 2. Evaluation & 2-Backfire Resistance\nIdeal = eligible, score >= 70, workload < 100%. Otherwise defers +5 min (max 2 backfires).",
+        "width": 1020,
+        "height": 480,
+        "color": 6
+      }
+    },
+    {
+      "id": "swta-note-stage3",
+      "name": "Note: Final Check & Manual Pause",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1950,
+        80
+      ],
+      "parameters": {
+        "content": "### 3. Final Attempt (3rd Check) & Outcomes\nAfter 2 backfires: assigns best eligible fallback or pauses task for manual handling.",
+        "width": 1280,
+        "height": 580,
+        "color": 4
+      }
+    },
+    {
+      "id": "swta-schedule-trigger",
+      "name": "Every 2 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "swta-webhook-trigger",
+      "name": "Smart Workflow Webhook",
+      "webhookId": "swta-auto-assign-webhook-001",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "smart-workflow-auto-assign",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-config-set",
+      "name": "Config: Backend URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        420,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-backend-url",
+              "name": "backendUrl",
+              "value": "={{ ($('Smart Workflow Webhook').isExecuted && $('Smart Workflow Webhook').first()?.json?.body?.backendUrl) ? $('Smart Workflow Webhook').first().json.body.backendUrl.replace(/\\/+$/, '') : 'http://localhost:5000' }}",
+              "type": "string"
+            },
+            {
+              "id": "cfg-is-webhook",
+              "name": "isWebhook",
+              "value": "={{ Boolean($('Smart Workflow Webhook').isExecuted) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-fetch-due",
+      "name": "Fetch Due Tasks & Candidates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config: Backend URL').item.json.backendUrl + '/api/n8n/auto-assign/due' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "swta-if-any-due",
+      "name": "Any Due Tasks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "due-gt-0",
+              "leftValue": "={{ $('Fetch Due Tasks & Candidates').item.json.data.dueCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-split-tasks",
+      "name": "Split Due Tasks",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        140
+      ],
+      "parameters": {
+        "fieldToSplitOut": "data.items",
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-if-ideal",
+      "name": "Ideal Match Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1420,
+        140
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-ideal-match",
+              "leftValue": "={{ $('Split Due Tasks').item.json.isIdealMatch }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-if-can-backfire",
+      "name": "Backfire Budget Remaining?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        260
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "can-backfire",
+              "leftValue": "={{ $('Split Due Tasks').item.json.canBackfire }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-assign-ideal",
+      "name": "Assign Ideal Candidate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        140
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/assign' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { employeeId: $('Split Due Tasks').item.json.bestCandidate.employeeId, finalAttempt: false } }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "swta-defer-backfire",
+      "name": "Backfire (+5 min Defer)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        320
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/defer' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { delayMinutes: $('Split Due Tasks').item.json.backfireDelayMinutes, reason: $('Split Due Tasks').item.json.bestCandidate ? ('Best candidate (' + $('Split Due Tasks').item.json.bestCandidate.employeeName + ') score=' + $('Split Due Tasks').item.json.bestCandidate.totalScore + ', workload=' + $('Split Due Tasks').item.json.bestCandidate.workloadPercentage + '%') : 'No eligible candidate available right now' } }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "swta-if-eligible-final",
+      "name": "3rd Check: Eligible Candidate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        500
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eligible-exists",
+              "leftValue": "={{ $('Split Due Tasks').item.json.eligibleCount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-assign-final",
+      "name": "Assign Final Attempt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2280,
+        420
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/assign' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { employeeId: $('Split Due Tasks').item.json.bestCandidate.employeeId, finalAttempt: true } }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "swta-pause-manual",
+      "name": "Pause for Manual Handling",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2280,
+        580
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/pause' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { reason: 'Paused after 2 backfires (3rd check): no eligible candidate matched skills/membership.' } }}",
+        "options": {
+          "timeout": 15000
+        }
+      }
+    },
+    {
+      "id": "swta-collect-outcome",
+      "name": "Collect Outcome",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2580,
+        280
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "swta-if-webhook-done",
+      "name": "Done: Webhook Trigger?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2800,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-webhook-done",
+              "leftValue": "={{ $('Config: Backend URL').first().json.isWebhook }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-respond-processed",
+      "name": "Respond 200 (Processed)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3040,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, mode: 'processed', results: $input.all().map(i => i.json.data || i.json) } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "swta-schedule-done",
+      "name": "Schedule Run Complete",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3040,
+        380
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "swta-if-webhook-idle",
+      "name": "Idle: Webhook Trigger?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        460
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-webhook-idle",
+              "leftValue": "={{ $('Config: Backend URL').first().json.isWebhook }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-respond-idle",
+      "name": "Respond 200 (Idle)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1420,
+        420
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, mode: 'idle', dueCount: 0, message: 'No due tasks to process right now.' } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "swta-schedule-idle",
+      "name": "Schedule Idle Complete",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1420,
+        560
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "swta-if-webhook-err",
+      "name": "Error: Webhook Trigger?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        940,
+        660
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "is-webhook-err",
+              "leftValue": "={{ $('Config: Backend URL').first().json.isWebhook }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-respond-error",
+      "name": "Respond 502 (Backend Error)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        620
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, error: 'upstream_error', message: $json.error?.message || $json.message || 'Failed to reach Smart Workflow backend' } }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "swta-schedule-error",
+      "name": "Schedule Error Logged",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1180,
+        760
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Every 2 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Config: Backend URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Smart Workflow Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config: Backend URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config: Backend URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch Due Tasks & Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Due Tasks & Candidates": {
+      "main": [
+        [
+          {
+            "node": "Any Due Tasks?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Due Tasks?": {
+      "main": [
+        [
+          {
+            "node": "Split Due Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Idle: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Due Tasks": {
+      "main": [
+        [
+          {
+            "node": "Ideal Match Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ideal Match Available?": {
+      "main": [
+        [
+          {
+            "node": "Assign Ideal Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Backfire Budget Remaining?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfire Budget Remaining?": {
+      "main": [
+        [
+          {
+            "node": "Backfire (+5 min Defer)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3rd Check: Eligible Candidate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3rd Check: Eligible Candidate?": {
+      "main": [
+        [
+          {
+            "node": "Assign Final Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Pause for Manual Handling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Ideal Candidate": {
+      "main": [
+        [
+          {
+            "node": "Collect Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfire (+5 min Defer)": {
+      "main": [
+        [
+          {
+            "node": "Collect Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Final Attempt": {
+      "main": [
+        [
+          {
+            "node": "Collect Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause for Manual Handling": {
+      "main": [
+        [
+          {
+            "node": "Collect Outcome",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Outcome": {
+      "main": [
+        [
+          {
+            "node": "Done: Webhook Trigger?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Done: Webhook Trigger?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Processed)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Schedule Run Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Idle: Webhook Trigger?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Idle)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Schedule Idle Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error: Webhook Trigger?": {
+      "main": [
+        [
+          {
+            "node": "Respond 502 (Backend Error)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Schedule Error Logged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  }
+}

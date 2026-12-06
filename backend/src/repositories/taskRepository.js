@@ -138,22 +138,83 @@ export const setStatus = (taskId, status, ex = defaultExecutor) =>
 export const deleteTask = (taskId, ex = defaultExecutor) => ex.query('DELETE FROM tasks WHERE id = ?', [taskId]);
 
 export const setAutoAssignAt = (taskId, autoAssignAt, ex = defaultExecutor) =>
-  ex.query(`UPDATE tasks SET auto_assign_at = ?, updated_at = DATETIME('now') WHERE id = ?`, [autoAssignAt, taskId]);
+  ex.query(
+    `UPDATE tasks
+     SET auto_assign_at = ?, auto_assign_attempts = 0, auto_assign_paused = 0, auto_assign_last_reason = NULL,
+         updated_at = DATETIME('now')
+     WHERE id = ?`,
+    [autoAssignAt, taskId]
+  );
 
 export const clearAutoAssignAt = (taskId, ex = defaultExecutor) =>
-  ex.query(`UPDATE tasks SET auto_assign_at = NULL, updated_at = DATETIME('now') WHERE id = ?`, [taskId]);
+  ex.query(
+    `UPDATE tasks
+     SET auto_assign_at = NULL, auto_assign_attempts = 0, auto_assign_paused = 0, auto_assign_last_reason = NULL,
+         updated_at = DATETIME('now')
+     WHERE id = ?`,
+    [taskId]
+  );
+
+export const deferAutoAssign = (taskId, nextAutoAssignAt, attempts, lastReason, ex = defaultExecutor) =>
+  ex.query(
+    `UPDATE tasks
+     SET auto_assign_at = ?, auto_assign_attempts = ?, auto_assign_paused = 0, auto_assign_last_reason = ?,
+         updated_at = DATETIME('now')
+     WHERE id = ?`,
+    [nextAutoAssignAt, attempts, lastReason ?? null, taskId]
+  );
+
+export const pauseAutoAssign = (taskId, lastReason, ex = defaultExecutor) =>
+  ex.query(
+    `UPDATE tasks
+     SET auto_assign_at = NULL, auto_assign_paused = 1, auto_assign_last_reason = ?,
+         updated_at = DATETIME('now')
+     WHERE id = ?`,
+    [lastReason ?? null, taskId]
+  );
 
 export const getDueAutoAssignTasks = (ex = defaultExecutor) =>
   ex.query(
-    `SELECT t.id, t.title, t.created_by, t.auto_assign_at
+    `SELECT t.id, t.title, t.created_by, t.auto_assign_at, t.auto_assign_attempts
      FROM tasks t
      LEFT JOIN task_assignments ta ON t.id = ta.task_id AND ta.is_current = 1
      WHERE t.status = 'PENDING'
        AND ta.id IS NULL
+       AND t.auto_assign_paused = 0
        AND t.auto_assign_at IS NOT NULL
        AND t.auto_assign_at <= DATETIME('now')
      ORDER BY t.auto_assign_at ASC`
   );
+
+export const getAutoAssignQueueSummary = async (ex = defaultExecutor) => {
+  const queued = await ex.query(
+    `SELECT t.id, t.title, t.priority, t.auto_assign_at, t.auto_assign_attempts, t.auto_assign_last_reason,
+            CASE WHEN t.auto_assign_at <= DATETIME('now') THEN 1 ELSE 0 END AS is_due
+     FROM tasks t
+     LEFT JOIN task_assignments ta ON t.id = ta.task_id AND ta.is_current = 1
+     WHERE t.status = 'PENDING'
+       AND ta.id IS NULL
+       AND t.auto_assign_paused = 0
+       AND t.auto_assign_at IS NOT NULL
+     ORDER BY t.auto_assign_at ASC`
+  );
+  const paused = await ex.query(
+    `SELECT t.id, t.title, t.priority, t.auto_assign_attempts, t.auto_assign_last_reason, t.updated_at
+     FROM tasks t
+     LEFT JOIN task_assignments ta ON t.id = ta.task_id AND ta.is_current = 1
+     WHERE t.status = 'PENDING'
+       AND ta.id IS NULL
+       AND t.auto_assign_paused = 1
+     ORDER BY t.updated_at DESC`
+  );
+  return {
+    queuedCount: queued.length,
+    dueNowCount: queued.filter((q) => Boolean(q.is_due)).length,
+    pausedCount: paused.length,
+    queued,
+    paused
+  };
+};
 
 export const getCurrentAssignment = (taskId, ex = defaultExecutor) =>
   ex.queryOne(

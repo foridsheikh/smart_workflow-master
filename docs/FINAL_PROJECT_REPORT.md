@@ -3,7 +3,7 @@
 
 **Course:** Software Development II  
 **Repository:** `smart_workflow-master`  
-**Document Status:** Aligned with Implemented System (Backend Schema **v6**, **21 Tables**, **121 Passing Integration Tests**, React 19 + Express 4 + SQLite `sql.js`)
+**Document Status:** Aligned with Implemented System (Backend Schema **v7**, **19 Tables**, **115 Passing Integration Tests**, React 19 + Express 4 + SQLite `sql.js`)
 
 ---
 
@@ -25,21 +25,21 @@
 ### 1.1 Project Overview
 The **Smart Workflow & Task Allocation System** is a full-stack web application designed to automate and optimize how organizations assign, monitor, and evaluate employee tasks. Instead of relying on ad-hoc manual task distribution, the system uses a relational database and an explainable scoring engine that evaluates every employee across four weighted criteria—**skill match (40%)**, **workload balance (25%)**, **availability (20%)**, and **deadline fit (15%)**—to recommend or automatically assign the best-suited candidate.
 
-Beyond core allocation, the implemented platform enforces a role-checked task lifecycle (`PENDING` → `ASSIGNED` → `IN_PROGRESS` → `REVIEW` → `COMPLETED` / `CANCELLED`) through an interactive Kanban board and task detail workspace with time logging, comments, file attachments, immutable audit history, in-app notifications, transactional e-mail delivery, employee ranking leaderboards, and automated payroll management.
+Beyond core allocation, the implemented platform enforces a role-checked task lifecycle (`PENDING` → `ASSIGNED` → `IN_PROGRESS` → `REVIEW` → `COMPLETED` / `CANCELLED`) through an interactive Kanban board and task detail workspace with time logging, comments, file attachments, immutable audit history, in-app notifications, transactional e-mail delivery, and employee ranking leaderboards.
 
 ### 1.2 Problem Statement
 In traditional team environments, managers often assign work from memory or count tasks equally without accounting for effort hours, skill depth, or deadlines:
 1. **Unequal Workload Distribution:** Assigning two 10-hour tasks to one employee and two 2-hour tasks to another looks balanced by task count, yet creates severe overload and idle capacity.
 2. **Skill Mismatch:** Tasks are assigned without verifying whether an employee meets the minimum required proficiency (`BEGINNER`, `INTERMEDIATE`, `ADVANCED`, `EXPERT`).
 3. **Lack of Visibility & Accountability:** Without centralized state tracking, work logs, and audit history, managers cannot easily spot overdue tasks, bottlenecks in review, or who changed what.
-4. **Disconnected Operations:** Registration approvals, project membership restrictions, notifications, performance points, and salary payouts are often scattered across spreadsheets and emails.
+4. **Disconnected Operations:** Registration approvals, project membership restrictions, notifications, and performance points are often scattered across spreadsheets and emails.
 
 ### 1.3 Objectives
 - Build a centralized, database-driven platform with role-based access control (`SUPER_ADMIN`, `ADMIN`, `EMPLOYEE`).
 - Maintain structured records of departments, employees, daily work capacities, skills, projects, and tasks in a normalized relational schema (3NF).
 - Implement an explainable **Smart Allocation Engine** with hard eligibility filters (active/approved status, required skill thresholds, optional project membership) and weighted scoring, plus **immediate and scheduled auto-assignment**.
 - Enforce a deterministic task state machine with server-side validation, time tracking (`work_logs`), file attachments, comments, and immutable `task_history`.
-- Provide real-time dashboards, analytical reports (with CSV export), employee performance rankings, automated payroll processing, and transactional e-mail receipts/password resets.
+- Provide real-time dashboards, analytical reports (with CSV export), employee performance rankings, and transactional e-mail notifications/password resets.
 
 ### 1.4 Scope
 **In Scope (Implemented):**
@@ -47,7 +47,7 @@ In traditional team environments, managers often assign work from memory or coun
 - Department, Skill, Employee, and Project management (including project archiving and members-only allocation rules).
 - Task CRUD, Kanban drag-and-drop & list views, smart candidate recommendations, manual/forced assignment, auto-assignment, scheduled auto-assign countdown worker, reassignment, and unassignment.
 - Work logs (remaining hours automatically update workload), task comments, file attachments (Multer), audit history, and in-app notifications.
-- Admin analytics dashboards, 5 operational reports with CSV export, daily/weekly/all-time employee rankings (`employee_points`), and payroll management (`payroll_settings`, `salary_payments`, automatic pay-day worker, itemized e-mail receipts).
+- Admin analytics dashboards, 5 operational reports with CSV export, and daily/weekly/all-time employee rankings (`employee_points`).
 - Super-admin runtime e-mail settings (`SMTP` with AES-256-GCM encrypted password or `LOG` mode) and transactional `email_outbox` with automatic retry backoff.
 
 **Out of Scope:**
@@ -73,8 +73,7 @@ In traditional team environments, managers often assign work from memory or coun
 | **FR-08** | Work Logs, Comments & Files | Current assignees log work hours (capped at 24h/day; first log auto-moves `ASSIGNED` → `IN_PROGRESS`), post comments, and upload/download attachments (up to 5 files, validated MIME/size). |
 | **FR-09** | Dashboards & Reports | Role-tailored dashboards (KPIs, 14-day/7-day trends, needs-attention list) and 5 admin reports (Workload, Overdue Tasks, Department Workload, Project Progress, Employee Performance) with CSV export. |
 | **FR-10** | Rankings & Points | System automatically awards `task.points` on task completion (and revokes on reopen); admins can award/delete client/bonus points; leaderboards rank 1st/2nd/3rd (`GOLD`/`SILVER`/`BRONZE`) over daily, weekly, and all-time windows. |
-| **FR-11** | Payroll & Salary Receipts | Admins configure global/employee salary settings and issue manual/bonus payments; a background worker automatically processes monthly pay-day salaries (with month-end clamping and duplicate prevention) and queues itemized e-mail receipts. |
-| **FR-12** | Global E-mail & Outbox | Super Admins configure SMTP or LOG transport at runtime, toggle per-event notifications, test settings, inspect/retry `email_outbox` entries, and enable forgot/reset password e-mails. |
+| **FR-11** | Global E-mail & Outbox | Super Admins configure SMTP or LOG transport at runtime, toggle per-event notifications, test settings, inspect/retry `email_outbox` entries, and enable forgot/reset password e-mails. |
 
 ### 2.2 Non-Functional Requirements
 
@@ -84,7 +83,7 @@ In traditional team environments, managers often assign work from memory or coun
 | **Data Integrity & Atomicity** | Consistent multi-step updates and relational integrity | `PRAGMA foreign_keys = ON` enforced on every query; `withTransaction` (`BEGIN IMMEDIATE` / `COMMIT` / `ROLLBACK`) wraps multi-table mutations; `runExclusive` promise queue serialises `sql.js` writes; atomic `.tmp` + rename persistence. |
 | **Reliability** | Fault-tolerant e-mail and scheduled workers | Transactional `email_outbox` prevents lost or ghost e-mails on rollback and retries failed deliveries with backoff (3 attempts); startup schema migrations automatically back up the existing `.db` file first. |
 | **Usability** | Responsive, intuitive UI with immediate feedback | Responsive React SPA with collapsible sidebar, Kanban drag-and-drop with valid-column highlighting, optimistic updates, toast notifications, and command palette (`Ctrl+K`). |
-| **Maintainability** | Modular layered architecture and automated tests | Strict separation into Routes → Controllers → Services → Repositories; 121 automated integration tests (Jest + Supertest) and `oxlint` static analysis. |
+| **Maintainability** | Modular layered architecture and automated tests | Strict separation into Routes → Controllers → Services → Repositories; 115 automated integration tests (Jest + Supertest) and `oxlint` static analysis. |
 
 ---
 
@@ -92,10 +91,10 @@ In traditional team environments, managers often assign work from memory or coun
 
 ### 3.1 Actors
 - **Guest / Applicant:** Unauthenticated user accessing the landing page, registration, login, and password reset.
-- **Employee:** Authenticated, approved team member who executes assigned tasks, logs work, tracks personal rank, and views salary receipts.
-- **Admin:** Project/operations manager who approves users, manages departments/skills/projects/tasks, runs smart allocation, awards points, views reports, and manages payroll.
+- **Employee:** Authenticated, approved team member who executes assigned tasks, logs work, and tracks personal rank.
+- **Admin:** Project/operations manager who approves users, manages departments/skills/projects/tasks, runs smart allocation, awards points, and views reports.
 - **Super Admin:** Highest-privilege administrator who performs all Admin functions plus role promotion/demotion and global SMTP/e-mail outbox configuration.
-- **Background Workers:** Automated system processes (`autoAssignWorker`, `payrollWorker`, `mailService` outbox worker).
+- **Background Workers:** Automated system processes (`autoAssignWorker`, `mailService` outbox worker).
 
 ### 3.2 Use Case Diagram
 
@@ -113,17 +112,17 @@ flowchart LR
         UC3(["View Assigned Tasks & Kanban Board"])
         UC4(["Start Work, Log Hours, Comment & Upload Files"])
         UC5(["Submit Task for Review"])
-        UC6(["View Rankings & My Salary Receipts"])
+        UC6(["View Rankings & Leaderboard"])
         UC7(["Approve / Reject Registrations & Reset Passwords"])
         UC8(["Manage Departments, Skills, Employees & Projects"])
         UC9(["Create Tasks & Configure Required Skills"])
         UC10(["Run Smart Allocation / Auto-Assign / Reassign"])
         UC11(["Review & Approve / Reopen Tasks"])
         UC12(["View Dashboards, Reports & Export CSV"])
-        UC13(["Award Client Points & Manage Payroll"])
+        UC13(["Award Client & Bonus Points"])
         UC14(["Manage User Roles"])
         UC15(["Configure E-mail Settings & Manage Outbox"])
-        UC16(["Execute Scheduled Auto-Assign, Pay-Day Payroll & Mail Retries"])
+        UC16(["Execute Scheduled Auto-Assign & Mail Retries"])
     end
 
     Guest --> UC1
@@ -154,9 +153,9 @@ flowchart LR
 
 ## 4. Entity Relationship Diagram (ERD)
 
-The implemented database runs on **SQLite** (via `sql.js`, WebAssembly) in `backend/data/smart_workflow.db` at **Schema Version 6**, consisting of **21 normalized tables** (`PRAGMA foreign_keys = ON`).
+The implemented database runs on **SQLite** (via `sql.js`, WebAssembly) in `backend/data/smart_workflow.db` at **Schema Version 7**, consisting of **19 normalized tables** (`PRAGMA foreign_keys = ON`).
 
-### 4.1 Complete ERD (21 Tables)
+### 4.1 Complete ERD (19 Tables)
 
 ```mermaid
 erDiagram
@@ -175,7 +174,6 @@ erDiagram
     USERS ||--o{ PASSWORD_RESETS : "resets"
     USERS ||--o{ EMAIL_OUTBOX : "receives"
     USERS ||--o{ EMPLOYEE_POINTS : "awards"
-    USERS ||--o{ SALARY_PAYMENTS : "processes"
 
     EMPLOYEES ||--o{ EMPLOYEE_SKILLS : "possesses"
     SKILLS ||--o{ EMPLOYEE_SKILLS : "mapped_in"
@@ -201,9 +199,6 @@ erDiagram
     PROJECTS ||--o{ EMPLOYEE_POINTS : "links"
     TASKS ||--o{ EMPLOYEE_POINTS : "awards"
 
-    EMPLOYEES ||--o{ SALARY_PAYMENTS : "paid"
-    EMAIL_OUTBOX ||--o| SALARY_PAYMENTS : "receipt"
-
     USERS {
         INTEGER id PK
         TEXT email UK
@@ -225,9 +220,6 @@ erDiagram
         TEXT full_name
         INTEGER department_id FK
         REAL daily_capacity_hours
-        REAL monthly_salary
-        INTEGER pay_day
-        REAL account_balance
     }
     SKILLS {
         INTEGER id PK
@@ -342,29 +334,12 @@ erDiagram
         TEXT source
         INTEGER awarded_by FK
     }
-    PAYROLL_SETTINGS {
-        INTEGER id PK
-        INTEGER auto_pay_enabled
-        INTEGER default_pay_day
-        TEXT currency
-        INTEGER updated_by FK
-    }
-    SALARY_PAYMENTS {
-        INTEGER id PK
-        TEXT receipt_number UK
-        INTEGER employee_id FK
-        TEXT pay_period
-        TEXT payment_type
-        REAL net_amount
-        INTEGER paid_by FK
-        INTEGER email_outbox_id FK
-    }
 ```
 
 ### 4.2 Schema & Constraint Summary (3NF)
 - **1NF / 2NF / 3NF Compliance:** Every table has atomic columns, composite keys (`employee_skills`, `project_members`, `task_skills`) have no partial dependencies, and non-key attributes depend strictly on the primary key.
-- **Integrity Rules:** `CHECK` constraints enforce valid enums (`role`, `approval_status`, `priority`, `status`, `proficiency_level`, `source`, `payment_type`), positive durations (`estimated_hours > 0`, `0 < hours_worked <= 24`), and singleton configuration tables (`id = 1` on `email_settings` and `payroll_settings`).
-- **Partial Unique Indexes:** `uq_assignments_one_current` guarantees at most one active assignee per task (`WHERE is_current = 1`); `uq_salary_monthly_period` prevents duplicate `MONTHLY_SALARY` payouts for the same employee and period (`WHERE payment_type = 'MONTHLY_SALARY' AND status = 'PAID'`).
+- **Integrity Rules:** `CHECK` constraints enforce valid enums (`role`, `approval_status`, `priority`, `status`, `proficiency_level`, `source`), positive durations (`estimated_hours > 0`, `0 < hours_worked <= 24`), and singleton configuration (`id = 1` on `email_settings`).
+- **Partial Unique Indexes:** `uq_assignments_one_current` guarantees at most one active assignee per task (`WHERE is_current = 1`).
 
 ---
 
@@ -388,7 +363,7 @@ flowchart LR
         CT["Controllers + Zod Schemas"]
         SV["Services & Allocation Engine"]
         RP["Repositories (Parameterised SQL)"]
-        WK["Background Workers (Mail, Auto-Assign, Payroll)"]
+        WK["Background Workers (Mail, Auto-Assign)"]
         DB[("SQLite via sql.js + Exclusive Queue + Atomic Disk Save")]
 
         MW --> AUTH --> RT --> CT --> SV --> RP --> DB
@@ -417,9 +392,6 @@ classDiagram
         +string employeeCode
         +string fullName
         +float dailyCapacityHours
-        +float monthlySalary
-        +int payDay
-        +float accountBalance
     }
     class Department {
         +int id
@@ -476,10 +448,6 @@ classDiagram
         +changeStatus(taskId, status, user)
         +processDueAutoAssignments()
     }
-    class PayrollService {
-        +recordPayment(payload, actor)
-        +processDueAutoPayments()
-    }
 
     User "1" -- "0..1" Employee : owns profile
     Department "1" -- "0..*" Employee : groups
@@ -492,7 +460,6 @@ classDiagram
     Task "1" -- "0..*" WorkLog : tracks
     TaskService ..> AllocationEngine : uses
     TaskService ..> Task : manages
-    PayrollService ..> Employee : credits salary
 ```
 
 ### 5.3 Activity Diagram (Task Creation, Allocation & Completion Workflow)
@@ -546,12 +513,11 @@ sequenceDiagram
     Ctrl-->>UI: 200 OK {success: true, data}
 ```
 
-#### B. Task Completion, Points Award & Payroll Receipt
+#### B. Task Completion & Points Award
 ```mermaid
 sequenceDiagram
     participant Admin as Admin UI
     participant TS as taskService
-    participant PS as payrollService
     participant Mail as mailService (Outbox)
     participant DB as SQLite (sql.js)
 
@@ -561,13 +527,6 @@ sequenceDiagram
     TS->>DB: INSERT employee_points (source=TASK_COMPLETION)
     TS->>DB: INSERT notifications & email_outbox
     TS->>DB: COMMIT & saveDb()
-
-    Admin->>PS: POST /api/payroll/payments {employeeId, payPeriod, baseAmount}
-    PS->>DB: BEGIN IMMEDIATE
-    PS->>DB: INSERT salary_payments (receipt_number, net_amount)
-    PS->>DB: UPDATE employees SET account_balance = account_balance + net_amount
-    PS->>DB: INSERT email_outbox (event_type=SALARY_RECEIPT)
-    PS->>DB: COMMIT & saveDb()
     Mail->>DB: Worker sends email via SMTP/LOG & marks SENT
 ```
 
@@ -598,7 +557,6 @@ sequenceDiagram
 | **Smart Allocation & Auto-Assign** | `allocationEngine.js`, `autoAssignWorker.js` | `AllocationPage.jsx`, `AutoAssignControl.jsx` |
 | **Dashboards & Reports** | `dashboardRoutes.js`, `reportRoutes.js`, `dashboardService.js`, `reportRepository.js` | `DashboardPage.jsx`, `ReportsPage.jsx`, `csv.js` |
 | **Rankings & Client Points** | `rankingRoutes.js`, `rankingService.js`, `rankingRepository.js` | `RankingsPage.jsx` |
-| **Payroll & Money Management** | `payrollRoutes.js`, `payrollService.js`, `payrollWorker.js`, `payrollRepository.js` | `PayrollPage.jsx`, `MySalaryPage.jsx`, `ReceiptModal.jsx` |
 | **Notifications & E-mail Outbox** | `notificationRoutes.js`, `settingsRoutes.js`, `mailService.js`, `emailTemplates.js` | `NotificationsPage.jsx`, `EmailSettingsPage.jsx` |
 
 ### 6.3 Application Screenshots
@@ -618,11 +576,11 @@ sequenceDiagram
 
 ### 6.4 Automated Test Suites & Representative Test Cases
 
-Running `npm test` executes **12 integration test suites (121 test cases)** against isolated in-memory SQLite databases, while `npm run lint` (`oxlint`) verifies **0 errors and 0 warnings** across all 54 frontend files.
+Running `npm test` executes **11 integration test suites (115 test cases)** against isolated in-memory SQLite databases, while `npm run lint` (`oxlint`) verifies **0 errors and 0 warnings** across all 51 frontend files.
 
 | Test ID | Suite | Test Case Scenario | Expected Result | Status |
 | --- | --- | --- | --- | --- |
-| **TC-01** | `health.test.js` | `GET /api/health` | Returns `200`, `status: "UP"`, and `schemaVersion: 6` | Passed |
+| **TC-01** | `health.test.js` | `GET /api/health` | Returns `200`, `status: "UP"`, and `schemaVersion: 7` | Passed |
 | **TC-02** | `auth.test.js` | Login with wrong password or unapproved (`PENDING`) account | Returns `401` / `403` with clear status error; no password backdoor | Passed |
 | **TC-03** | `access.test.js` | Employee requests admin endpoint or another employee's task | Server returns `403 Forbidden`; `/tasks` scopes results to `req.user.employeeId` | Passed |
 | **TC-04** | `crud.test.js` | Delete skill referenced by a task or department with active employees | Refused with `409 Conflict` preserving referential integrity | Passed |
@@ -633,7 +591,6 @@ Running `npm test` executes **12 integration test suites (121 test cases)** agai
 | **TC-09** | `uploads.test.js` | Upload disguised `.exe`/`.html` or oversized attachment; path traversal on avatar | Rejected with `400`/`404` and orphan files cleaned from disk | Passed |
 | **TC-10** | `email.test.js` | Transaction rollback after notification; failed SMTP delivery retry | Outbox unchanged on rollback; retries 3 times with backoff then marks `FAILED` | Passed |
 | **TC-11** | `rankings.test.js` | Task completion awards points; reopening task revokes completion points | Points inserted/removed in `employee_points`; leaderboards re-sort dynamically | Passed |
-| **TC-12** | `payroll.test.js` | Issue monthly salary, duplicate period attempt, pay-day auto-pay & Feb 28 clamping | Duplicate returns `409`; balance credited once; `SALARY_RECEIPT` queued in outbox | Passed |
 
 ---
 
@@ -643,9 +600,9 @@ Running `npm test` executes **12 integration test suites (121 test cases)** agai
 
 | Member Name | Student ID | Role / Assigned Responsibility | Modules & Specific Features Implemented |
 | --- | --- | --- | --- |
-| **[Member 1 Name]** | **[ID-1]** | Project Lead, Backend Architecture & Smart Allocation | Express API setup, `sql.js` DB queue & migrations (`v1–v6`), Smart Allocation scoring engine, Scheduled Auto-Assign worker, Jest test suites |
+| **[Member 1 Name]** | **[ID-1]** | Project Lead, Backend Architecture & Smart Allocation | Express API setup, `sql.js` DB queue & migrations (`v1–v7`), Smart Allocation scoring engine, Scheduled Auto-Assign worker, Jest test suites |
 | **[Member 2 Name]** | **[ID-2]** | Frontend UI/UX & Task Workflow | React 19 SPA routing, Kanban drag-and-drop board, Task Form/Detail pages, Work Logs, Attachments, Responsive layout & Command Palette |
-| **[Member 3 Name]** | **[ID-3]** | Auth, Organization, Rankings & Payroll | JWT authentication, RBAC & approval workflow, Departments/Skills/Projects CRUD, Employee Rankings & Points, Payroll & Receipt module |
+| **[Member 3 Name]** | **[ID-3]** | Auth, Organization & Rankings | JWT authentication, RBAC & approval workflow, Departments/Skills/Projects CRUD, Employee Rankings & Points module |
 | **[Member 4 Name]** | **[ID-4]** | Reports, E-mail Outbox & Documentation | Admin Dashboards, 5 Reports + CSV export, Global E-mail settings & outbox worker, ERD/UCD/System diagrams & Project Report |
 
 ### Detailed Member Breakdown
@@ -659,12 +616,12 @@ Running `npm test` executes **12 integration test suites (121 test cases)** agai
 ## 8. Conclusion and Future Scope
 
 ### 8.1 Project Outcomes
-The **Smart Workflow & Task Allocation System** successfully bridges relational database design with practical workforce management. By replacing manual task assignment with an explainable multi-factor scoring engine, enforcing a strict task state machine, and integrating real-time workload tracking (remaining hours), automated background allocation, employee rankings, and payroll receipts, the system delivers a complete, tested, end-to-end solution verified by **121 passing integration tests** and clean frontend static analysis.
+The **Smart Workflow & Task Allocation System** successfully bridges relational database design with practical workforce management. By replacing manual task assignment with an explainable multi-factor scoring engine, enforcing a strict task state machine, and integrating real-time workload tracking (remaining hours), automated background allocation, and employee rankings, the system delivers a complete, tested, end-to-end solution verified by **115 passing integration tests** and clean frontend static analysis.
 
 ### 8.2 Limitations
 1. **Single-Process In-Memory SQLite (`sql.js`):** Suitable for university, SME, and single-server deployments via serialised exclusive queuing and atomic disk writes, but not designed for multi-instance horizontal scaling.
-2. **Polling-Based Background Workers:** Auto-assignment, payroll pay-day runs, and e-mail outbox flushing run on periodic intervals rather than external job queues (e.g., Redis/BullMQ) or WebSocket push.
-3. **Automated Test Scope:** Automated Jest integration tests thoroughly verify the backend API and database rules (121 tests), while frontend UI flows are verified through `oxlint`, production builds, and manual end-to-end walkthroughs rather than committed browser E2E scripts.
+2. **Polling-Based Background Workers:** Auto-assignment and e-mail outbox flushing run on periodic intervals rather than external job queues (e.g., Redis/BullMQ) or WebSocket push.
+3. **Automated Test Scope:** Automated Jest integration tests thoroughly verify the backend API and database rules (115 tests), while frontend UI flows are verified through `oxlint`, production builds, and manual end-to-end walkthroughs rather than committed browser E2E scripts.
 
 ### 8.3 Future Scope
 - **PostgreSQL Migration for Multi-Instance Scale:** Swap the repository executor in `db.js` to `pg` / PostgreSQL for high-concurrency multi-server deployments.

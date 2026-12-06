@@ -45,7 +45,12 @@ function Allocation({ data }) {
 
   const auto = useMutation({
     mutationFn: () => tasksApi.autoAssign(data.taskId),
-    onSuccess: afterAssign,
+    onSuccess: (res) => {
+      toast.success(res.message || 'Auto-assignment queued for 2 minutes')
+      ;['tasks', 'task', 'dashboard', 'recommendations', 'task-history'].forEach((k) =>
+        queryClient.invalidateQueries({ queryKey: [k] })
+      )
+    },
     onError: (e) => toast.error(e.message),
   })
 
@@ -60,22 +65,32 @@ function Allocation({ data }) {
           !closed && (
             <div className="flex flex-wrap gap-2">
               {!data.autoAssignAt && (
-                <Button variant="secondary" icon={Timer} onClick={() => setScheduleModalOpen(true)}>
-                  Set Auto-Assign Timer
-                </Button>
+                <>
+                  <Button variant="secondary" icon={Timer} onClick={() => setScheduleModalOpen(true)}>
+                    Set Auto-Assign Timer
+                  </Button>
+                  <Button icon={UserCheck} onClick={() => auto.mutate()} loading={auto.isPending}>
+                    Queue Auto-Assign (2 min)
+                  </Button>
+                </>
               )}
-              <Button icon={UserCheck} onClick={() => auto.mutate()} loading={auto.isPending} disabled={eligible.length === 0}>
-                Assign best match
-              </Button>
             </div>
           )
         }
       />
 
-      {data.autoAssignAt && !isReassign && !closed && (
+      {(data.autoAssignAt || data.autoAssignPaused) && !isReassign && !closed && (
         <div className="mb-6">
           <AutoAssignBanner
-            task={{ id: data.taskId, auto_assign_at: data.autoAssignAt, status: data.status, assigned_employee_id: data.currentAssigneeId }}
+            task={{
+              id: data.taskId,
+              auto_assign_at: data.autoAssignAt,
+              auto_assign_attempts: data.autoAssignAttempts,
+              auto_assign_paused: data.autoAssignPaused,
+              auto_assign_last_reason: data.autoAssignLastReason,
+              status: data.status,
+              assigned_employee_id: data.currentAssigneeId,
+            }}
             onUpdated={() => queryClient.invalidateQueries({ queryKey: ['recommendations', id] })}
           />
         </div>

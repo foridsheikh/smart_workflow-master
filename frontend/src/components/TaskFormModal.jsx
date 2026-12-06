@@ -36,7 +36,7 @@ const fromTask = (task) =>
         estimatedHours: '',
         deadline: defaultDeadline(),
         requiredSkills: [],
-        autoAssignDelayMinutes: '',
+        autoAssignDelayMinutes: '2',
       }
 
 /**
@@ -213,10 +213,10 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { label: 'Off', val: '' },
-                  { label: '1 min', val: '1' },
                   { label: '2 min', val: '2' },
                   { label: '5 min', val: '5' },
                   { label: '10 min', val: '10' },
+                  { label: '15 min', val: '15' },
                   { label: '30 min', val: '30' },
                 ].map((preset) => (
                   <button
@@ -253,7 +253,7 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
                 <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-indigo-50 p-2.5 text-xs text-indigo-900 border border-indigo-200/60">
                   <Sparkles className="size-4 shrink-0 text-indigo-600 mt-0.5" />
                   <p>
-                    টাস্কটি প্রথমে <strong>Unassigned (Pending)</strong> হিসেবে তৈরি হবে। ঠিক <strong>{form.autoAssignDelayMinutes} মিনিট পর</strong> এআই ইঞ্জিন স্বয়ংক্রিয়ভাবে যার ম্যাচিং স্কোর সবচেয়ে বেশি তার কাছে টাস্কটি অ্যাসাইন করে দেবে!
+                    টাস্কটি প্রথমে <strong>Unassigned (Pending)</strong> হিসেবে তৈরি হবে। ঠিক <strong>{form.autoAssignDelayMinutes} মিনিট পর</strong> n8n শিডিউলার এআই ইঞ্জিন দিয়ে এনালাইজ করবে; উপযুক্ত কাউকে না পেলে সর্বোচ্চ ২ বার ৫ মিনিট করে অপেক্ষা (backfire) করে ৩য় বারে অ্যাসাইন বা ম্যানুয়াল পজ করবে।
                   </p>
                 </div>
               ) : (

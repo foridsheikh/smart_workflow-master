@@ -11,7 +11,8 @@ import {
   assignSchema,
   reassignSchema,
   unassignSchema,
-  scheduleAutoAssignSchema
+  scheduleAutoAssignSchema,
+  autoAssignQueueSchema
 } from '../validators/schemas.js';
 
 export const getTasks = asyncHandler(async (req, res) => {
@@ -79,8 +80,13 @@ export const unassignTask = asyncHandler(async (req, res) => {
 
 export const autoAssignTask = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id, 'task id');
-  const result = await taskService.autoAssignTask(id, req.user);
-  res.status(200).json({ success: true, message: `Task auto-assigned to ${result.employeeName}`, data: result });
+  const { delayMinutes } = autoAssignQueueSchema.parse(req.body || {});
+  const result = await taskService.autoAssignTask(id, req.user, { delayMinutes });
+  res.status(202).json({
+    success: true,
+    message: `Auto-assignment queued for ${result.delayMinutes} minute(s) from now`,
+    data: result
+  });
 });
 
 export const scheduleAutoAssign = asyncHandler(async (req, res) => {

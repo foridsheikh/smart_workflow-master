@@ -316,7 +316,7 @@ const migrations = [
     `);
   },
 
-  // 6 — employee rankings (client points & task points) and payroll / money management
+  // 6 — employee rankings (client points & task points)
   (db) => {
     const projectColumns = db.exec('PRAGMA table_info(projects)')[0].values.map((row) => row[1]);
     if (!projectColumns.includes('client_name')) {
@@ -336,29 +336,6 @@ const migrations = [
         END
         WHERE points = 0
       `);
-    }
-
-    const empColumns = db.exec('PRAGMA table_info(employees)')[0].values.map((row) => row[1]);
-    if (!empColumns.includes('monthly_salary')) {
-      db.exec('ALTER TABLE employees ADD COLUMN monthly_salary REAL NOT NULL DEFAULT 0');
-    }
-    if (!empColumns.includes('pay_day')) {
-      db.exec('ALTER TABLE employees ADD COLUMN pay_day INTEGER NULL CHECK (pay_day IS NULL OR (pay_day BETWEEN 1 AND 31))');
-    }
-    if (!empColumns.includes('auto_pay_enabled')) {
-      db.exec('ALTER TABLE employees ADD COLUMN auto_pay_enabled INTEGER NOT NULL DEFAULT 0');
-    }
-    if (!empColumns.includes('payment_method')) {
-      db.exec("ALTER TABLE employees ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'BANK_TRANSFER'");
-    }
-    if (!empColumns.includes('account_number')) {
-      db.exec('ALTER TABLE employees ADD COLUMN account_number TEXT NULL');
-    }
-    if (!empColumns.includes('account_balance')) {
-      db.exec('ALTER TABLE employees ADD COLUMN account_balance REAL NOT NULL DEFAULT 0');
-    }
-    if (!empColumns.includes('last_paid_at')) {
-      db.exec('ALTER TABLE employees ADD COLUMN last_paid_at TEXT NULL');
     }
 
     db.exec(`
@@ -381,49 +358,6 @@ const migrations = [
       );
       CREATE INDEX IF NOT EXISTS idx_employee_points_emp_date ON employee_points(employee_id, awarded_at);
       CREATE INDEX IF NOT EXISTS idx_employee_points_task ON employee_points(task_id);
-
-      CREATE TABLE IF NOT EXISTS payroll_settings (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        auto_pay_enabled INTEGER NOT NULL DEFAULT 0,
-        default_pay_day INTEGER NOT NULL DEFAULT 1 CHECK (default_pay_day BETWEEN 1 AND 31),
-        currency TEXT NOT NULL DEFAULT 'BDT',
-        company_name TEXT NOT NULL DEFAULT 'Smart Workflow',
-        send_receipt_email INTEGER NOT NULL DEFAULT 1,
-        updated_by INTEGER NULL,
-        updated_at TEXT NOT NULL DEFAULT (DATETIME('now')),
-        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
-      );
-      INSERT OR IGNORE INTO payroll_settings (id) VALUES (1);
-
-      CREATE TABLE IF NOT EXISTS salary_payments (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        receipt_number TEXT NOT NULL UNIQUE,
-        employee_id INTEGER NOT NULL,
-        pay_period TEXT NOT NULL,
-        payment_type TEXT NOT NULL DEFAULT 'MONTHLY_SALARY' CHECK (payment_type IN ('MONTHLY_SALARY', 'BONUS', 'ADVANCE', 'REIMBURSEMENT', 'ADJUSTMENT')),
-        base_amount REAL NOT NULL DEFAULT 0,
-        bonus_amount REAL NOT NULL DEFAULT 0,
-        deduction_amount REAL NOT NULL DEFAULT 0,
-        net_amount REAL NOT NULL,
-        currency TEXT NOT NULL DEFAULT 'BDT',
-        payment_method TEXT NOT NULL DEFAULT 'BANK_TRANSFER' CHECK (payment_method IN ('BANK_TRANSFER', 'BKASH', 'NAGAD', 'ROCKET', 'CASH', 'CHECK', 'OTHER')),
-        account_number TEXT NULL,
-        status TEXT NOT NULL DEFAULT 'PAID' CHECK (status IN ('PAID', 'CANCELLED')),
-        is_auto INTEGER NOT NULL DEFAULT 0,
-        notes TEXT NULL,
-        paid_by INTEGER NULL,
-        paid_at TEXT NOT NULL DEFAULT (DATETIME('now')),
-        email_outbox_id INTEGER NULL,
-        created_at TEXT NOT NULL DEFAULT (DATETIME('now')),
-        FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE,
-        FOREIGN KEY (paid_by) REFERENCES users(id) ON DELETE SET NULL,
-        FOREIGN KEY (email_outbox_id) REFERENCES email_outbox(id) ON DELETE SET NULL
-      );
-      CREATE UNIQUE INDEX IF NOT EXISTS uq_salary_monthly_period
-        ON salary_payments(employee_id, pay_period)
-        WHERE payment_type = 'MONTHLY_SALARY' AND status = 'PAID';
-      CREATE INDEX IF NOT EXISTS idx_salary_payments_emp_paid ON salary_payments(employee_id, paid_at);
-      CREATE INDEX IF NOT EXISTS idx_salary_payments_period ON salary_payments(pay_period);
     `);
 
     // Backfill task completion points for any tasks already completed in an existing database.
@@ -439,6 +373,51 @@ const migrations = [
         AND NOT EXISTS (
           SELECT 1 FROM employee_points ep WHERE ep.task_id = t.id AND ep.source = 'TASK_COMPLETION'
         );
+    `);
+  },
+
+  // 7 — remove payroll / salary payment tables and employee payroll columns
+  (db) => {
+    db.exec(`
+      DROP TABLE IF EXISTS salary_payments;
+      DROP TABLE IF EXISTS payroll_settings;
+      DELETE FROM notifications WHERE type = 'SALARY_RECEIPT';
+      DELETE FROM email_outbox WHERE event_type = 'SALARY_RECEIPT';
+    `);
+
+    const empColumns = db.exec('PRAGMA table_info(employees)')[0].values.map((row) => row[1]);
+    const payrollCols = [
+      'monthly_salary',
+      'pay_day',
+      'auto_pay_enabled',
+      'payment_method',
+      'account_number',
+      'account_balance',
+      'last_paid_at'
+    ];
+    for (const col of payrollCols) {
+      if (empColumns.includes(col)) {
+        db.exec(`ALTER TABLE employees DROP COLUMN ${col}`);
+      }
+    }
+  },
+
+  // 8 — deferred auto-assign retry/backfire tracking for n8n-driven allocation
+  (db) => {
+    const taskColumns = db.exec('PRAGMA table_info(tasks)')[0].values.map((row) => row[1]);
+    if (!taskColumns.includes('auto_assign_attempts')) {
+      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_attempts INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!taskColumns.includes('auto_assign_paused')) {
+      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_paused INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!taskColumns.includes('auto_assign_last_reason')) {
+      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_last_reason TEXT NULL');
+    }
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_tasks_auto_assign_due
+        ON tasks(status, auto_assign_paused, auto_assign_at)
+        WHERE status = 'PENDING' AND auto_assign_paused = 0 AND auto_assign_at IS NOT NULL;
     `);
   }
 ];

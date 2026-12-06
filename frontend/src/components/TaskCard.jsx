@@ -22,8 +22,12 @@ export default function TaskCard({ task, showAssignee = true, className }) {
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={task.status} />
         <PriorityBadge priority={task.priority} />
-        {task.status === 'PENDING' && task.auto_assign_at && (
-          <AutoAssignBadge autoAssignAt={task.auto_assign_at} />
+        {task.status === 'PENDING' && (task.auto_assign_at || task.auto_assign_paused) && (
+          <AutoAssignBadge
+            autoAssignAt={task.auto_assign_at}
+            autoAssignAttempts={task.auto_assign_attempts}
+            autoAssignPaused={task.auto_assign_paused}
+          />
         )}
         <span className="ml-auto">
           <Deadline value={task.deadline} overdue={Boolean(task.is_overdue)} done={done} className="text-xs" />

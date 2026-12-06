@@ -8,6 +8,7 @@ import { tasksApi } from '../../lib/endpoints'
 import { STATUS_META, hours, transitionLabel } from '../../lib/format'
 import { Avatar, cn } from '../../components/ui'
 import { Deadline, PriorityBadge } from '../../components/badges'
+import { AutoAssignBadge } from '../../components/AutoAssignControl'
 
 const COLUMNS = ['PENDING', 'ASSIGNED', 'IN_PROGRESS', 'REVIEW', 'COMPLETED']
 
@@ -289,6 +290,13 @@ function BoardCard({ task: t, status, targets, pending, landed, lifted, onDragSt
         <span className="inline-flex items-center gap-1 text-xs text-slate-500">
           <Clock className="size-3" /> {hours(t.logged_hours)}/{hours(t.estimated_hours)}
         </span>
+        {status === 'PENDING' && (t.auto_assign_at || t.auto_assign_paused) && (
+          <AutoAssignBadge
+            autoAssignAt={t.auto_assign_at}
+            autoAssignAttempts={t.auto_assign_attempts}
+            autoAssignPaused={t.auto_assign_paused}
+          />
+        )}
       </div>
       <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
         <Deadline value={t.deadline} overdue={Boolean(t.is_overdue)} done={status === 'COMPLETED'} className="text-xs whitespace-nowrap" />

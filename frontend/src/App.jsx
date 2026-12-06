@@ -28,8 +28,6 @@ const SkillsPage = lazy(() => import('./pages/skills/SkillsPage'))
 const ApprovalsPage = lazy(() => import('./pages/admin/ApprovalsPage'))
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'))
 const RankingsPage = lazy(() => import('./pages/rankings/RankingsPage'))
-const PayrollPage = lazy(() => import('./pages/payroll/PayrollPage'))
-const MySalaryPage = lazy(() => import('./pages/payroll/MySalaryPage'))
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const EmailSettingsPage = lazy(() => import('./pages/settings/EmailSettingsPage'))
@@ -99,8 +97,6 @@ export default function App() {
           <Route path="approvals" element={admin(<ApprovalsPage />)} />
           <Route path="reports" element={admin(<ReportsPage />)} />
           <Route path="rankings" element={<RankingsPage />} />
-          <Route path="payroll" element={admin(<PayrollPage />)} />
-          <Route path="salary" element={<MySalaryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="settings/email" element={<RequireSuperAdmin><EmailSettingsPage /></RequireSuperAdmin>} />

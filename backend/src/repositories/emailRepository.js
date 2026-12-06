@@ -1,5 +1,5 @@
 import { defaultExecutor } from '../config/db.js';
-import { isEventEnabled, renderEmail, renderPaymentReceiptEmail } from '../utils/emailTemplates.js';
+import { isEventEnabled, renderEmail } from '../utils/emailTemplates.js';
 
 /*
  * Global e-mail settings (single row, id = 1) and the transactional outbox.
@@ -98,29 +98,6 @@ export const enqueueForUser = async (userId, { title, message, type, actionUrl, 
 
   const mail = renderEmail({ title, message, type, appUrl: settings.app_url, name: user.full_name, actionUrl, actionLabel, footnote });
   return insertOutbox({ userId, to: user.email, ...mail, eventType: type }, ex);
-};
-
-/**
- * Queues an itemized payment receipt e-mail for an employee when e-mail is enabled.
- */
-export const enqueuePaymentReceipt = async (userId, receiptData, ex = defaultExecutor) => {
-  const settings = await getSettings(ex);
-  if (!settings?.enabled || !isEventEnabled('SALARY_RECEIPT', settings.disabled_events)) return null;
-
-  const user = await ex.queryOne(
-    `SELECT u.email, u.is_active, e.full_name
-     FROM users u LEFT JOIN employees e ON e.user_id = u.id
-     WHERE u.id = ?`,
-    [userId]
-  );
-  if (!user || !user.is_active) return null;
-
-  const mail = renderPaymentReceiptEmail({
-    ...receiptData,
-    employeeName: receiptData.employeeName || user.full_name,
-    appUrl: settings.app_url
-  });
-  return insertOutbox({ userId, to: user.email, ...mail, eventType: 'SALARY_RECEIPT' }, ex);
 };
 
 /** Rows whose next attempt is due, oldest first. */

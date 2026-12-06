@@ -6,8 +6,6 @@ import app from './app.js';
 import { env } from './config/env.js';
 import { saveDb } from './config/db.js';
 import { startMailWorker, stopMailWorker } from './services/mailService.js';
-import { startAutoAssignWorker, stopAutoAssignWorker } from './services/autoAssignWorker.js';
-import { startPayrollWorker, stopPayrollWorker } from './services/payrollWorker.js';
 
 const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log('=======================================================');
@@ -17,8 +15,6 @@ const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log('  Crafted by Md Forid Sheikh · https://github.com/forid0000');
   console.log('=======================================================');
   if (env.EMAIL_WORKER) startMailWorker();
-  startAutoAssignWorker();
-  startPayrollWorker();
 });
 
 server.on('error', (err) => {
@@ -33,8 +29,6 @@ server.on('error', (err) => {
 const shutdown = (signal) => {
   console.log(`${signal} received: flushing database and shutting down.`);
   stopMailWorker();
-  stopAutoAssignWorker();
-  stopPayrollWorker();
   saveDb();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 3000).unref();

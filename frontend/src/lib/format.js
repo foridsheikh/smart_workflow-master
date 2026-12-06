@@ -144,37 +144,6 @@ export const transitionLabel = (from, to) => {
 
 export const workloadTone = (pct) => (pct > 100 ? 'red' : pct >= 60 ? 'amber' : 'green');
 
-export const CURRENCY_SYMBOLS = { BDT: '৳', USD: '$', EUR: '€', GBP: '£', INR: '₹' };
-
-export const formatMoney = (amount, currency = 'BDT') => {
-  const sym = CURRENCY_SYMBOLS[currency] || `${currency} `;
-  const n = Number(amount || 0);
-  return `${sym}${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
-
-export const currentPayPeriod = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
-
-export const PAYMENT_METHOD_META = {
-  BANK_TRANSFER: 'Bank Transfer',
-  BKASH: 'bKash',
-  NAGAD: 'Nagad',
-  ROCKET: 'Rocket',
-  CASH: 'Cash',
-  CHECK: 'Cheque',
-  OTHER: 'Other'
-};
-
-export const PAYMENT_TYPE_META = {
-  MONTHLY_SALARY: { label: 'Monthly Salary', tone: 'green' },
-  BONUS: { label: 'Bonus', tone: 'violet' },
-  ADVANCE: { label: 'Advance', tone: 'amber' },
-  REIMBURSEMENT: { label: 'Reimbursement', tone: 'blue' },
-  ADJUSTMENT: { label: 'Adjustment', tone: 'slate' }
-};
-
 export const ordinal = (n) => {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;

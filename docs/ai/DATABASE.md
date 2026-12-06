@@ -30,12 +30,7 @@ erDiagram
     EMPLOYEES ||--o{ EMPLOYEE_POINTS : earns
     PROJECTS ||--o{ EMPLOYEE_POINTS : "client work"
     TASKS ||--o{ EMPLOYEE_POINTS : "task points"
-    EMPLOYEES ||--o{ SALARY_PAYMENTS : receives
-    EMAIL_OUTBOX ||--o| SALARY_PAYMENTS : "receipt mail"
     EMAIL_SETTINGS {
-        int id PK
-    }
-    PAYROLL_SETTINGS {
         int id PK
     }
 ```
@@ -45,7 +40,7 @@ erDiagram
 | Table | Purpose | Notable columns / constraints |
 | --- | --- | --- |
 | `users` | Login identity | `email` UNIQUE; `role` ∈ SUPER_ADMIN/ADMIN/EMPLOYEE; `approval_status` ∈ PENDING/APPROVED/REJECTED; `is_active` |
-| `employees` | Profile (1:1 with user) | `employee_code` UNIQUE (`EMP###`); `daily_capacity_hours` 0 to 24; `department_id` SET NULL on delete; `monthly_salary`, `pay_day`, `auto_pay_enabled`, `payment_method`, `account_number`, `account_balance`, `last_paid_at` |
+| `employees` | Profile (1:1 with user) | `employee_code` UNIQUE (`EMP###`); `daily_capacity_hours` 0 to 24; `department_id` SET NULL on delete |
 | `departments` | Org units | `name` UNIQUE, `is_active` |
 | `skills` | Catalogue | `name` UNIQUE, `category` |
 | `employee_skills` | Employee ↔ skill | PK(employee, skill); `numeric_score` **generated** from level (25/50/75/100) |
@@ -63,8 +58,6 @@ erDiagram
 | `email_outbox` | Transactional e-mail log | `event_type`, `status` (PENDING/SENT/FAILED), `attempts`, `next_attempt_at` |
 | `password_resets` | One-time reset tokens | `token_hash` (SHA-256, UNIQUE), `expires_at`, `used_at` |
 | `employee_points` | Ranking / client points | `points`, `source` (`TASK_COMPLETION`, `CLIENT_WORK`, `BONUS`, `ADJUSTMENT`), `awarded_at` |
-| `payroll_settings` | Global payroll config | Singleton (`id = 1`), `auto_pay_enabled`, `default_pay_day`, `currency`, `company_name` |
-| `salary_payments` | Salary & bonus receipts | `receipt_number` UNIQUE, partial unique index preventing duplicate `MONTHLY_SALARY` per `(employee_id, pay_period)` |
 
 All foreign keys are enforced (`PRAGMA foreign_keys = ON`). Deleting a task cascades to its skills, assignments, logs, comments and history.
 
@@ -79,7 +72,8 @@ All foreign keys are enforced (`PRAGMA foreign_keys = ON`). Deleting a task casc
 | 3 | `users.avatar_file`; `attachments` table + index (file uploads) |
 | 4 | `users.password_changed_at` (session revocation); `email_settings` (single row, id = 1), `email_outbox` (+ status/next-attempt index), `password_resets` (SHA-256 token hashes) |
 | 5 | `tasks.auto_assign_at` + partial index `idx_tasks_auto_assign` for scheduled background auto-assignment |
-| 6 | `projects.client_name`, `tasks.points`, employee payroll columns (`monthly_salary`, `pay_day`, `auto_pay_enabled`, `payment_method`, `account_number`, `account_balance`, `last_paid_at`), `employee_points`, `payroll_settings`, `salary_payments`, plus backfill of completion points |
+| 6 | `projects.client_name`, `tasks.points`, `employee_points`, plus backfill of completion points |
+| 7 | Removes payroll tables (`salary_payments`, `payroll_settings`) and payroll columns from `employees` |
 
 **Adding a change:** append a new function to `migrations`, never edit a released one. `GET /api/health` reports `schemaVersion`.
 

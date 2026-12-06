@@ -30,6 +30,12 @@ export const env = {
   // Background e-mail worker (the outbox is still drained on demand when this is off).
   EMAIL_WORKER: process.env.EMAIL_WORKER !== 'off' && NODE_ENV !== 'test',
   PASSWORD_RESET_TTL_MINUTES: Number(process.env.PASSWORD_RESET_TTL_MINUTES) || 30,
+  // n8n external scheduler integration & deferred auto-assign policy
+  N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET || (NODE_ENV === 'production' ? '' : 'smart_workflow_n8n_secret'),
+  AUTO_ASSIGN_DEFAULT_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES) || 2,
+  AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES) || 5,
+  AUTO_ASSIGN_MAX_BACKFIRES: Number(process.env.AUTO_ASSIGN_MAX_BACKFIRES) || 2,
+  AUTO_ASSIGN_MIN_IDEAL_SCORE: Number(process.env.AUTO_ASSIGN_MIN_IDEAL_SCORE) || 70,
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
     : ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://10.0.2.2:5000']

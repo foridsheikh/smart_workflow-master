@@ -189,7 +189,7 @@ describe('Task lifecycle workflow', () => {
       title: 'Temporary task', projectId: 1, estimatedHours: 1, deadline: futureDate(2)
     });
     const id = created.body.data.id;
-    await api(admin).post(`/tasks/${id}/auto-assign`);
+    await api(admin).post(`/tasks/${id}/assign`, { employeeId: 3 });
     expect((await api(admin).delete(`/tasks/${id}`)).statusCode).toBe(409);
 
     const cancel = await api(admin).patch(`/tasks/${id}/status`, { status: 'CANCELLED' });
@@ -202,26 +202,24 @@ describe('Task lifecycle workflow', () => {
     expect((await api(admin).get(`/tasks/${id}`)).statusCode).toBe(404);
   });
 
-  it('auto-assigns to the top-ranked eligible employee', async () => {
+  it('queues auto-assign with a delay instead of assigning immediately', async () => {
     const created = await api(admin).post('/tasks', {
       title: 'Write QA checklist', projectId: 3, estimatedHours: 3, deadline: futureDate(5),
       requiredSkills: [{ skillId: 9, minProficiencyLevel: 'ADVANCED' }]
     });
     const id = created.body.data.id;
-    const recs = await api(admin).get(`/tasks/${id}/recommendations`);
-    const top = recs.body.data.recommendations[0];
 
     const res = await api(admin).post(`/tasks/${id}/auto-assign`);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data.employeeId).toBe(top.employeeId);
-    expect(res.body.data.employeeName).toBe('Rahim Uddin');
+    expect(res.statusCode).toBe(202);
+    expect(res.body.data.scheduled).toBe(true);
+    expect(res.body.data.delayMinutes).toBe(2);
+    expect(res.body.data.task.status).toBe('PENDING');
+    expect(res.body.data.task.assigned_employee_id).toBeNull();
   });
 
-  it('reports a clear error when nobody is eligible', async () => {
-    // Task 10 needs Video Editing, which no seeded employee has.
-    const res = await api(admin).post('/tasks/10/auto-assign');
+  it('rejects queueing auto-assign on an already-assigned task', async () => {
+    const res = await api(admin).post('/tasks/1/auto-assign');
     expect(res.statusCode).toBe(409);
-    expect(res.body.message).toMatch(/No eligible employee/);
   });
 
   it('unassigns a task back to PENDING', async () => {

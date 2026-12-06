@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { Sparkles, Timer, XCircle } from 'lucide-react'
+import { AlertTriangle, PauseCircle, Timer, XCircle } from 'lucide-react'
 import { tasksApi } from '../lib/endpoints'
 import { parseServerDate, formatDateTime } from '../lib/format'
 import { Button, Field, Input, Modal, cn } from './ui'
@@ -53,9 +53,22 @@ function useRemainingTime(targetDate, onExpire) {
   return { timeLeft, minutes, seconds, isExpired, formatted }
 }
 
-/** Small badge for task cards/board when auto-assign is active. */
-export function AutoAssignBadge({ autoAssignAt }) {
+/** Small badge for task cards/board when auto-assign is active or paused. */
+export function AutoAssignBadge({ autoAssignAt, autoAssignAttempts = 0, autoAssignPaused = false }) {
   const { isExpired, formatted } = useRemainingTime(autoAssignAt)
+
+  if (autoAssignPaused) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 shadow-2xs"
+        title="Auto-assignment paused after max retries; manual assignment required"
+      >
+        <PauseCircle className="size-3" />
+        Paused · Manual needed
+      </span>
+    )
+  }
+
   if (!autoAssignAt) return null
 
   return (
@@ -69,7 +82,9 @@ export function AutoAssignBadge({ autoAssignAt }) {
       title={`Auto-assignment scheduled for ${formatDateTime(autoAssignAt)}`}
     >
       <Timer className="size-3" />
-      {isExpired ? 'Assigning now…' : `Auto-assign in ${formatted}`}
+      {isExpired
+        ? 'Waiting for n8n check…'
+        : `Auto-assign in ${formatted}${autoAssignAttempts > 0 ? ` (Retry ${autoAssignAttempts}/2)` : ''}`}
     </span>
   )
 }
@@ -87,29 +102,82 @@ export function AutoAssignBanner({ task, onUpdated }) {
   }
 
   const { isExpired, formatted } = useRemainingTime(task.auto_assign_at, () => {
-    // When timer hits 0, poll after 2 seconds to pick up the assigned state
-    setTimeout(refreshAll, 2500)
+    // When timer hits 0, refresh shortly after in case n8n already processed it
+    setTimeout(refreshAll, 3000)
   })
 
   const cancelMutation = useMutation({
     mutationFn: () => tasksApi.cancelAutoAssign(task.id),
     onSuccess: () => {
-      toast.success('Auto-assignment timer cancelled')
+      toast.success(task.auto_assign_paused ? 'Paused auto-assignment cleared' : 'Auto-assignment timer cancelled')
       refreshAll()
     },
     onError: (e) => toast.error(e.message)
   })
 
-  const assignNowMutation = useMutation({
-    mutationFn: () => tasksApi.autoAssign(task.id),
-    onSuccess: (res) => {
-      toast.success(res.message || 'Assigned to best match')
-      refreshAll()
-    },
-    onError: (e) => toast.error(e.message)
-  })
+  if (task.status !== 'PENDING' || task.assigned_employee_id) {
+    return null
+  }
 
-  if (!task.auto_assign_at || task.status !== 'PENDING' || task.assigned_employee_id) {
+  const attempts = Number(task.auto_assign_attempts || 0)
+  const paused = Boolean(task.auto_assign_paused)
+
+  if (paused) {
+    return (
+      <>
+        <div className="relative overflow-hidden rounded-xl border border-amber-300 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-4 shadow-xs">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-xs">
+                <AlertTriangle className="size-5" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold tracking-wide text-amber-800 uppercase">Auto-Assignment Paused</span>
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                    Manual action required
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-700">
+                  {task.auto_assign_last_reason ||
+                    'Auto-assignment paused after 2 backfires because no eligible candidate was available.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button size="sm" to={`/app/tasks/${task.id}/allocate`}>
+                Assign manually
+              </Button>
+              <Button size="sm" variant="secondary" icon={Timer} onClick={() => setModalOpen(true)}>
+                Retry timer
+              </Button>
+              <Button
+                size="sm"
+                variant="danger-ghost"
+                icon={XCircle}
+                onClick={() => cancelMutation.mutate()}
+                loading={cancelMutation.isPending}
+              >
+                Clear
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {modalOpen && (
+          <ScheduleAutoAssignModal
+            taskId={task.id}
+            open={modalOpen}
+            onClose={() => setModalOpen(false)}
+            onScheduled={refreshAll}
+          />
+        )}
+      </>
+    )
+  }
+
+  if (!task.auto_assign_at) {
     return null
   }
 
@@ -122,33 +190,34 @@ export function AutoAssignBanner({ task, onUpdated }) {
               <Timer className="size-5 animate-spin-slow" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold tracking-wide uppercase text-indigo-700">Scheduled Auto-Assignment</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold tracking-wide uppercase text-indigo-700">Scheduled Auto-Assignment (n8n)</span>
                 <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">
-                  {isExpired ? 'Processing allocation…' : `Remaining: ${formatted}`}
+                  {isExpired ? 'Due — waiting for n8n poke…' : `Remaining: ${formatted}`}
                 </span>
+                {attempts > 0 && (
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                    Backfire {attempts}/2 {attempts === 2 ? '· Final check next' : ''}
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-sm text-slate-700">
-                At <strong>{formatDateTime(task.auto_assign_at)}</strong>, this task will automatically assign to whoever holds the highest match score from the allocation engine.
+                At <strong>{formatDateTime(task.auto_assign_at)}</strong>, n8n&apos;s periodic check will evaluate candidates. If no ideal match is free, it defers 5m (max 2 backfires) before final assignment or manual pause.
               </p>
+              {task.auto_assign_last_reason && (
+                <p className="mt-1 text-xs font-medium text-amber-700">
+                  Last check: {task.auto_assign_last_reason}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
               size="sm"
-              icon={Sparkles}
-              onClick={() => assignNowMutation.mutate()}
-              loading={assignNowMutation.isPending}
-              disabled={isExpired}
-            >
-              Assign best match now
-            </Button>
-            <Button
-              size="sm"
               variant="secondary"
               onClick={() => setModalOpen(true)}
-              disabled={assignNowMutation.isPending || cancelMutation.isPending}
+              disabled={cancelMutation.isPending}
             >
               Change timer
             </Button>
@@ -179,7 +248,7 @@ export function AutoAssignBanner({ task, onUpdated }) {
 
 /** Modal to schedule or change auto-assignment timer. */
 export function ScheduleAutoAssignModal({ taskId, open, onClose, onScheduled }) {
-  const [delay, setDelay] = useState('10')
+  const [delay, setDelay] = useState('2')
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
@@ -211,7 +280,7 @@ export function ScheduleAutoAssignModal({ taskId, open, onClose, onScheduled }) 
       open
       onClose={onClose}
       title="Set Auto-assign Timer"
-      description="Choose how many minutes from now to evaluate candidates and assign to the best match."
+      description="Choose how many minutes from now n8n should evaluate candidates (with up to 2 backfire retries)."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -260,7 +329,7 @@ export function ScheduleAutoAssignModal({ taskId, open, onClose, onScheduled }) 
               max="10080"
               value={delay}
               onChange={(e) => setDelay(e.target.value)}
-              placeholder="e.g. 10"
+              placeholder="e.g. 2"
               className="text-base"
               autoFocus
             />
@@ -269,9 +338,7 @@ export function ScheduleAutoAssignModal({ taskId, open, onClose, onScheduled }) 
         </Field>
 
         <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 border border-slate-200">
-          💡 After <strong>{delay || 0} minute(s)</strong>, the background allocation engine will match candidates based on
-          skill level (40%), workload balance (25%), availability (20%), and deadline fit (15%), and automatically assign
-          the top scorer.
+          After <strong>{delay || 0} minute(s)</strong>, the n8n scheduler checks candidate scores (40% skill, 25% workload, 20% availability, 15% deadline). If nobody ideal is free, it defers <strong>5 minutes</strong> (up to 2 backfires); on the 3rd check it assigns the best eligible person or pauses for manual handling.
         </div>
       </form>
     </Modal>

@@ -23,11 +23,10 @@ import {
   Trophy,
   UserCheck,
   Users,
-  Wallet,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { dashboardApi } from '../../lib/endpoints'
-import { PROFICIENCY_META, STATUS_META, formatMoney, hours, ordinal, parseServerDate, timeAgo, workloadTone } from '../../lib/format'
+import { PROFICIENCY_META, STATUS_META, hours, parseServerDate, timeAgo, workloadTone } from '../../lib/format'
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, ProgressBar, QueryView, Skeleton, StatCard, cn } from '../../components/ui'
 import { PriorityBadge } from '../../components/badges'
 import TaskCard from '../../components/TaskCard'
@@ -147,7 +146,7 @@ const ATTENTION_META = {
 function AdminDashboard({ data }) {
   const { displayName } = useAuth()
   const [creating, setCreating] = useState(false)
-  const { kpis, tasksByStatus, topWorkload, needsAttention, trend, recentActivity, projectProgress, topRanked, payroll } = data
+  const { kpis, tasksByStatus, topWorkload, needsAttention, trend, recentActivity, projectProgress, topRanked } = data
 
   const trendData = trend.map((d) => ({ ...d, label: dayLabel(d.date) }))
   const statusTotal = Object.values(tasksByStatus).reduce((a, b) => a + b, 0)
@@ -201,7 +200,7 @@ function AdminDashboard({ data }) {
         <MiniStat icon={Building2} label="Departments" value={kpis.totalDepartments} to="/app/departments" />
         <MiniStat icon={Award} label="Skills" value={kpis.totalSkills} to="/app/skills" />
         <MiniStat icon={Timer} label="Hours logged (14d)" value={hours(kpis.hoursLoggedLast14Days)} to="/app/reports" />
-        <MiniStat icon={Wallet} label={`Paid (${payroll?.currentPeriod || 'mo'})`} value={formatMoney(payroll?.paidThisMonth || 0, payroll?.currency || 'BDT')} to="/app/payroll" />
+        <MiniStat icon={UserCheck} label="Pending approvals" value={kpis.pendingApprovals} to="/app/approvals" />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -357,78 +356,44 @@ function AdminDashboard({ data }) {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Top performers (7 days)"
-            description="Auto-ranked 1st, 2nd, 3rd by client work & completed tasks"
-            icon={Trophy}
-            action={
-              <Button variant="ghost" size="sm" iconRight={ArrowRight} to="/app/rankings">
-                Leaderboard
-              </Button>
-            }
-          />
-          {!topRanked?.length ? (
-            <EmptyState title="No rankings yet" className="py-8" />
-          ) : (
-            <div className="space-y-3">
-              {topRanked.map((r) => (
-                <Link key={r.employee_id} to={`/app/employees/${r.employee_id}`} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3 transition hover:border-brand-200 hover:bg-brand-50/30">
-                  <span
-                    className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
-                      r.rank === 1 ? 'bg-amber-400 text-amber-950' : r.rank === 2 ? 'bg-slate-200 text-slate-800' : 'bg-orange-200 text-orange-950',
-                    )}
-                  >
-                    #{r.rank}
-                  </span>
-                  <Avatar name={r.full_name} src={r.avatar_url} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{r.full_name}</p>
-                    <p className="truncate text-xs text-slate-500">
-                      {r.total_points} work pts · {r.completed_tasks} done · {hours(r.hours_logged)}
-                    </p>
-                  </div>
-                  <span className="text-sm font-bold text-brand-700 tabular-nums">{r.total_score} pts</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </Card>
-        <Card>
-          <CardHeader
-            title="Money & Payroll"
-            description={payroll?.autoPayEnabled ? `Auto-pay active · ${ordinal(payroll.defaultPayDay)} of each month` : 'Monthly auto-pay is paused'}
-            icon={Wallet}
-            action={
-              <Button variant="ghost" size="sm" iconRight={ArrowRight} to="/app/payroll">
-                Manage
-              </Button>
-            }
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-emerald-50/70 p-4">
-              <p className="text-xs font-medium text-emerald-700">Paid This Month</p>
-              <p className="mt-1 text-xl font-bold text-emerald-950 tabular-nums">{formatMoney(payroll?.paidThisMonth || 0, payroll?.currency)}</p>
-              <p className="mt-1 text-xs text-emerald-700/80">{payroll?.paymentsThisMonthCount || 0} receipt(s)</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-4">
-              <p className="text-xs font-medium text-slate-500">Monthly Commitment</p>
-              <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">{formatMoney(payroll?.monthlyCommitment || 0, payroll?.currency)}</p>
-              <p className="mt-1 text-xs text-slate-500">{payroll?.autoPayEmployeesCount || 0} on auto-pay</p>
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" icon={Wallet} to="/app/payroll">
-              Open Payroll &amp; Receipts
+      <Card>
+        <CardHeader
+          title="Top performers (7 days)"
+          description="Auto-ranked 1st, 2nd, 3rd by client work & completed tasks"
+          icon={Trophy}
+          action={
+            <Button variant="ghost" size="sm" iconRight={ArrowRight} to="/app/rankings">
+              Leaderboard
             </Button>
-            <Button size="sm" variant="ghost" icon={UserCheck} to="/app/approvals">
-              Pending approvals ({kpis.pendingApprovals})
-            </Button>
+          }
+        />
+        {!topRanked?.length ? (
+          <EmptyState title="No rankings yet" className="py-8" />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-3">
+            {topRanked.map((r) => (
+              <Link key={r.employee_id} to={`/app/employees/${r.employee_id}`} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3 transition hover:border-brand-200 hover:bg-brand-50/30">
+                <span
+                  className={cn(
+                    'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
+                    r.rank === 1 ? 'bg-amber-400 text-amber-950' : r.rank === 2 ? 'bg-slate-200 text-slate-800' : 'bg-orange-200 text-orange-950',
+                  )}
+                >
+                  #{r.rank}
+                </span>
+                <Avatar name={r.full_name} src={r.avatar_url} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">{r.full_name}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    {r.total_points} work pts · {r.completed_tasks} done · {hours(r.hours_logged)}
+                  </p>
+                </div>
+                <span className="text-sm font-bold text-brand-700 tabular-nums">{r.total_score} pts</span>
+              </Link>
+            ))}
           </div>
-        </Card>
-      </div>
+        )}
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -486,7 +451,7 @@ function WorkloadRing({ value }) {
 
 function EmployeeDashboard({ data }) {
   const { user, displayName } = useAuth()
-  const { kpis, upcomingDeadlines, trend, recentActivity, skills, skillCount, topRanked, myRank, accountBalance, currency } = data
+  const { kpis, upcomingDeadlines, trend, recentActivity, skills, skillCount, topRanked, myRank } = data
   const trendData = trend.map((d) => ({ ...d, label: weekdayLabel(d.date) }))
 
   return (
@@ -623,64 +588,42 @@ function EmployeeDashboard({ data }) {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Team Leaderboard (7 days)"
-            description={myRank ? `You are currently ranked #${myRank.rank} (${myRank.total_score} pts)` : 'Top performers this week'}
-            icon={Trophy}
-            action={
-              <Button variant="ghost" size="sm" iconRight={ArrowRight} to="/app/rankings">
-                Full rankings
-              </Button>
-            }
-          />
-          {!topRanked?.length ? (
-            <EmptyState title="No rankings yet" className="py-6" />
-          ) : (
-            <div className="space-y-2.5">
-              {topRanked.map((r) => (
-                <div key={r.employee_id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                  <span
-                    className={cn(
-                      'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
-                      r.rank === 1 ? 'bg-amber-400 text-amber-950' : r.rank === 2 ? 'bg-slate-200 text-slate-800' : 'bg-orange-200 text-orange-950',
-                    )}
-                  >
-                    #{r.rank}
-                  </span>
-                  <Avatar name={r.full_name} src={r.avatar_url} size="xs" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-slate-900">{r.full_name}</p>
-                    <p className="text-xs text-slate-500">{r.total_points} work pts · {r.completed_tasks} done</p>
-                  </div>
-                  <span className="text-sm font-bold text-brand-700 tabular-nums">{r.total_score} pts</span>
+      <Card>
+        <CardHeader
+          title="Team Leaderboard (7 days)"
+          description={myRank ? `You are currently ranked #${myRank.rank} (${myRank.total_score} pts)` : 'Top performers this week'}
+          icon={Trophy}
+          action={
+            <Button variant="ghost" size="sm" iconRight={ArrowRight} to="/app/rankings">
+              Full rankings
+            </Button>
+          }
+        />
+        {!topRanked?.length ? (
+          <EmptyState title="No rankings yet" className="py-6" />
+        ) : (
+          <div className="grid gap-2.5 md:grid-cols-3">
+            {topRanked.map((r) => (
+              <div key={r.employee_id} className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+                <span
+                  className={cn(
+                    'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold',
+                    r.rank === 1 ? 'bg-amber-400 text-amber-950' : r.rank === 2 ? 'bg-slate-200 text-slate-800' : 'bg-orange-200 text-orange-950',
+                  )}
+                >
+                  #{r.rank}
+                </span>
+                <Avatar name={r.full_name} src={r.avatar_url} size="xs" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">{r.full_name}</p>
+                  <p className="text-xs text-slate-500">{r.total_points} work pts · {r.completed_tasks} done</p>
                 </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader
-            title="My Salary & Account"
-            description="Credited balance & payment receipts"
-            icon={Wallet}
-            action={
-              <Button variant="ghost" size="sm" iconRight={ArrowRight} to="/app/salary">
-                Receipts
-              </Button>
-            }
-          />
-          <div className="rounded-xl bg-emerald-50/70 p-4">
-            <p className="text-xs font-medium text-emerald-700">Credited Account Balance</p>
-            <p className="mt-1 text-2xl font-extrabold text-emerald-950 tabular-nums">{formatMoney(accountBalance || 0, currency || 'BDT')}</p>
+                <span className="text-sm font-bold text-brand-700 tabular-nums">{r.total_score} pts</span>
+              </div>
+            ))}
           </div>
-          <Button size="sm" variant="secondary" icon={Wallet} to="/app/salary" className="mt-4">
-            View salary &amp; payment receipts
-          </Button>
-        </Card>
-      </div>
+        )}
+      </Card>
     </div>
   )
 }
