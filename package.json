@@ -1,7 +1,6 @@
 {
   "name": "smart-workflow",
   "private": true,
-  "type": "module",
   "version": "1.0.0",
   "description": "Smart Workflow & Task Allocation System: Express + SQLite API with a React frontend",
   "author": {
