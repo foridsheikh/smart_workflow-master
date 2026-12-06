@@ -103,7 +103,7 @@
             {
               "id": "cfg-backend-url",
               "name": "backendUrl",
-              "value": "={{ ($('Smart Workflow Webhook').isExecuted && $('Smart Workflow Webhook').first()?.json?.body?.backendUrl) ? $('Smart Workflow Webhook').first().json.body.backendUrl.replace(/\\/+$/, '') : 'http://localhost:5000' }}",
+              "value": "={{ ($('Smart Workflow Webhook').isExecuted && $('Smart Workflow Webhook').first()?.json?.body?.backendUrl) ? $('Smart Workflow Webhook').first().json.body.backendUrl.replace(/\\/+$/, '') : 'https://smartworkflow-seven.vercel.app' }}",
               "type": "string"
             },
             {

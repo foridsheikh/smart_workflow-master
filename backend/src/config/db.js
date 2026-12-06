@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import zlib from 'zlib';
 import crypto from 'crypto';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { env } from './env.js';
 import { runMigrations, SCHEMA_VERSION } from './schema.js';
@@ -19,13 +20,22 @@ import { populateSeedData } from './seedData.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const require = createRequire(import.meta.url);
 
 const inMemory = env.DB_FILE === ':memory:';
 const useN8nDb = !inMemory && Boolean(env.N8N_DB_URL);
 const dbDir = path.resolve(__dirname, '../../data');
-const dbPath = inMemory || useN8nDb ? null : path.resolve(dbDir, env.DB_FILE);
+const dbPath = inMemory || useN8nDb || env.IS_VERCEL ? null : path.resolve(dbDir, env.DB_FILE);
 
-const SQL = await initSqlJs();
+let wasmBinary;
+try {
+  wasmBinary = fs.readFileSync(require.resolve('sql.js/dist/sql-wasm.wasm'));
+} catch {
+  const fallbackWasm = path.resolve(__dirname, '../../node_modules/sql.js/dist/sql-wasm.wasm');
+  if (fs.existsSync(fallbackWasm)) wasmBinary = fs.readFileSync(fallbackWasm);
+}
+
+const SQL = await initSqlJs(wasmBinary ? { wasmBinary } : undefined);
 
 const openDatabase = () => {
   if (dbPath && fs.existsSync(dbPath)) {

@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -11,8 +12,15 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 const IS_VERCEL = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
 
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_key_for_dev_32chars';
+export const configErrors = [];
 if (NODE_ENV === 'production' && (!process.env.JWT_SECRET || JWT_SECRET.length < 32)) {
-  throw new Error('JWT_SECRET must be set to at least 32 characters in production.');
+  const msg = 'JWT_SECRET must be set to at least 32 characters in production.';
+  if (IS_VERCEL) {
+    configErrors.push(msg);
+    console.error(`[Config Error] ${msg}`);
+  } else {
+    throw new Error(msg);
+  }
 }
 
 export const env = {
@@ -28,7 +36,7 @@ export const env = {
   UPLOAD_DIR: process.env.UPLOAD_DIR
     ? path.resolve(__dirname, '../..', process.env.UPLOAD_DIR)
     : IS_VERCEL
-      ? path.join('/tmp', 'smart-workflow-uploads')
+      ? path.join(os.tmpdir(), 'smart-workflow-uploads')
       : path.resolve(__dirname, '../../uploads'),
   MAX_UPLOAD_MB: Number(process.env.MAX_UPLOAD_MB) || 10,
   // Key material for encrypting stored secrets (SMTP password). Changing it makes the saved password unreadable.

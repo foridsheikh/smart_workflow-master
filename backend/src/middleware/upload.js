@@ -16,7 +16,11 @@ export const UPLOAD_KINDS = { attachments: 'attachments', avatars: 'avatars' };
 export const uploadPath = (kind, storedName = '') => path.join(env.UPLOAD_DIR, kind, storedName);
 
 for (const kind of Object.values(UPLOAD_KINDS)) {
-  fs.mkdirSync(uploadPath(kind), { recursive: true });
+  try {
+    fs.mkdirSync(uploadPath(kind), { recursive: true });
+  } catch {
+    // On read-only filesystems or restricted sandboxes, defer dir creation until an upload occurs.
+  }
 }
 
 const IMAGE_TYPES = {
@@ -47,7 +51,10 @@ export const ALLOWED_ATTACHMENT_EXTENSIONS = [...new Set(Object.values(DOCUMENT_
 const makeUploader = (kind, allowed, maxBytes, maxFiles) =>
   multer({
     storage: multer.diskStorage({
-      destination: uploadPath(kind),
+      destination: (req, file, cb) => {
+        const dir = uploadPath(kind);
+        fs.mkdir(dir, { recursive: true }, (err) => cb(err, dir));
+      },
       filename: (req, file, cb) => {
         const ext = path.extname(file.originalname).toLowerCase();
         cb(null, `${crypto.randomBytes(16).toString('hex')}${ext}`);

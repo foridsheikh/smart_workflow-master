@@ -8,7 +8,7 @@ import helmet from 'helmet';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { env, isTest } from './config/env.js';
+import { configErrors, env, isTest } from './config/env.js';
 import { ensureDbSynced, getStorageMode } from './config/db.js';
 import { SCHEMA_VERSION } from './config/schema.js';
 import { asyncHandler } from './utils/asyncHandler.js';
@@ -57,12 +57,14 @@ app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use('/api', apiRateLimiter);
 
 app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    status: 'UP',
+  const ok = configErrors.length === 0;
+  res.status(ok ? 200 : 503).json({
+    success: ok,
+    status: ok ? 'UP' : 'MISCONFIGURED',
     system: 'Smart Workflow REST API',
     schemaVersion: SCHEMA_VERSION,
     storage: getStorageMode(),
+    ...(ok ? {} : { configErrors }),
     timestamp: new Date().toISOString(),
     environment: env.NODE_ENV,
     author: { name: 'Md Forid Sheikh', url: 'https://github.com/forid0000', github: 'https://github.com/forid0000' }
@@ -73,6 +75,12 @@ app.get('/api/health', (req, res) => {
 app.use(
   '/api',
   asyncHandler(async (req, res, next) => {
+    if (configErrors.length > 0) {
+      return res.status(503).json({
+        success: false,
+        message: `Server misconfigured: ${configErrors.join(' ')}`
+      });
+    }
     await ensureDbSynced();
     next();
   })
