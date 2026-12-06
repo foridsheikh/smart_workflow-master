@@ -1,6 +1,6 @@
 # Entity Relationship Diagram (ERD) & Relational Schema
 
-> **Database Engine:** SQLite via `sql.js` (WebAssembly), persisted atomically to `backend/data/smart_workflow.db` (Schema **v7**, **19 tables**). See [backend/src/config/schema.js](../backend/src/config/schema.js) and [docs/ai/DATABASE.md](ai/DATABASE.md).
+> **Database Engine:** SQLite via `sql.js` (WebAssembly), persisted atomically to `backend/data/smart_workflow.db` (Schema **v8**, **19 tables**) or to n8n Data Tables (`N8N_DB_URL`) on Vercel Serverless. See [backend/src/config/schema.js](../backend/src/config/schema.js) and [docs/ai/DATABASE.md](ai/DATABASE.md).
 
 ## System Architecture ERD (Mermaid Diagram)
 
@@ -55,7 +55,7 @@ erDiagram
     }
 ```
 
-## All 19 Implemented Tables (Schema v7)
+## All 19 Implemented Tables (Schema v8)
 
 | # | Table | Primary Key | Key Foreign Keys & Constraints |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ erDiagram
 | 5 | `employee_skills` | `(employee_id, skill_id)` | `employee_id` → `employees(id)`, `skill_id` → `skills(id)`; generated `numeric_score` (25/50/75/100) |
 | 6 | `projects` | `id` | `department_id` → `departments(id)`, `created_by` → `users(id)`; `client_name`, `requires_membership`, `is_archived` |
 | 7 | `project_members` | `(project_id, employee_id)` | `project_id` → `projects(id)`, `employee_id` → `employees(id)` |
-| 8 | `tasks` | `id` | `project_id` → `projects(id)`, `created_by` → `users(id)`; `priority`, `points`, `status`, `estimated_hours > 0`, `deadline`, `completed_at`, `auto_assign_at` |
+| 8 | `tasks` | `id` | `project_id` → `projects(id)`, `created_by` → `users(id)`; `priority`, `points`, `status`, `estimated_hours > 0`, `deadline`, `completed_at`, `auto_assign_at`, `auto_assign_attempts`, `auto_assign_paused`, `auto_assign_last_reason` |
 | 9 | `task_skills` | `(task_id, skill_id)` | `task_id` → `tasks(id)`, `skill_id` → `skills(id)`; generated `min_numeric_score` |
 | 10 | `task_assignments` | `id` | `task_id` → `tasks(id)`, `employee_id` → `employees(id)`, `assigned_by` → `users(id)`; unique partial index `uq_assignments_one_current` (`is_current = 1`) |
 | 11 | `work_logs` | `id` | `task_id` → `tasks(id)`, `employee_id` → `employees(id)`; `hours_worked` (0–24) |

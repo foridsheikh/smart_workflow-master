@@ -1,0 +1,536 @@
+{
+  "name": "Smart Workflow — Database Server (Pull & Push API)",
+  "nodes": [
+    {
+      "id": "swdb-note-pull",
+      "name": "Note: Pull DB State",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        100,
+        60
+      ],
+      "parameters": {
+        "content": "### GET /webhook/sw-db/state\nReads persisted SQLite snapshot from `SW Database Store`. Returns `{ unchanged: true }` if caller checksum already matches.",
+        "width": 1160,
+        "height": 420,
+        "color": 5
+      }
+    },
+    {
+      "id": "swdb-note-push",
+      "name": "Note: Push DB State",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        100,
+        520
+      ],
+      "parameters": {
+        "content": "### POST /webhook/sw-db/state\nValidates payload and upserts compressed SQLite snapshot into `SW Database Store` Data Table.",
+        "width": 1160,
+        "height": 400,
+        "color": 4
+      }
+    },
+    {
+      "id": "swdb-webhook-get",
+      "name": "Webhook: GET DB State",
+      "webhookId": "swdb-get-state-001",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        220
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "GET",
+        "path": "sw-db/state",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "swdb-dt-get",
+      "name": "Get Primary DB Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        400,
+        220
+      ],
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5UWWQknCNvcbhadD",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "storeKey",
+              "condition": "eq",
+              "keyValue": "primary"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      }
+    },
+    {
+      "id": "swdb-if-found",
+      "name": "DB Row Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-db-base64",
+              "leftValue": "={{ Boolean($('Get Primary DB Row').item.json.dbBase64) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swdb-if-unchanged",
+      "name": "Checksum Unchanged?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "checksum-eq",
+              "leftValue": "={{ $('Get Primary DB Row').item.json.checksum === ($('Webhook: GET DB State').item.json.query?.checksum || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swdb-respond-unchanged",
+      "name": "Respond 200 (Unchanged)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        60
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, exists: true, unchanged: true, checksum: $('Get Primary DB Row').item.json.checksum, schemaVersion: $('Get Primary DB Row').item.json.schemaVersion } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "swdb-respond-full",
+      "name": "Respond 200 (Full DB)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        200
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, exists: true, unchanged: false, storeKey: $('Get Primary DB Row').item.json.storeKey, schemaVersion: $('Get Primary DB Row').item.json.schemaVersion, checksum: $('Get Primary DB Row').item.json.checksum, byteLength: $('Get Primary DB Row').item.json.byteLength, dbBase64: $('Get Primary DB Row').item.json.dbBase64, updatedAt: $('Get Primary DB Row').item.json.updatedAt } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "swdb-respond-empty",
+      "name": "Respond 200 (Empty)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, exists: false, unchanged: false } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "swdb-webhook-post",
+      "name": "Webhook: POST DB State",
+      "webhookId": "swdb-post-state-001",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "parameters": {
+        "authentication": "headerAuth",
+        "httpMethod": "POST",
+        "path": "sw-db/state",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "swdb-if-valid-post",
+      "name": "Valid DB Payload?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        680
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "valid-payload",
+              "leftValue": "={{ Boolean($('Webhook: POST DB State').item.json.body?.dbBase64 && $('Webhook: POST DB State').item.json.body?.checksum) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swdb-dt-upsert",
+      "name": "Upsert Primary DB Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        660,
+        620
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "5UWWQknCNvcbhadD",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "storeKey",
+              "condition": "eq",
+              "keyValue": "primary"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "storeKey": "primary",
+            "schemaVersion": "={{ Number($('Webhook: POST DB State').item.json.body.schemaVersion || 8) }}",
+            "dbBase64": "={{ $('Webhook: POST DB State').item.json.body.dbBase64 }}",
+            "checksum": "={{ $('Webhook: POST DB State').item.json.body.checksum }}",
+            "byteLength": "={{ Number($('Webhook: POST DB State').item.json.body.byteLength || 0) }}"
+          },
+          "matchingColumns": [
+            "storeKey"
+          ],
+          "schema": [
+            {
+              "id": "storeKey",
+              "displayName": "storeKey",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "schemaVersion",
+              "displayName": "schemaVersion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "dbBase64",
+              "displayName": "dbBase64",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "checksum",
+              "displayName": "checksum",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "byteLength",
+              "displayName": "byteLength",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "swdb-respond-saved",
+      "name": "Respond 200 (Saved)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        580
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: true, saved: true, checksum: $('Webhook: POST DB State').item.json.body.checksum, schemaVersion: Number($('Webhook: POST DB State').item.json.body.schemaVersion || 8) } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "swdb-respond-400",
+      "name": "Respond 400 (Invalid Payload)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        800
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, error: 'validation_error', message: 'dbBase64 and checksum are required' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "swdb-respond-500",
+      "name": "Respond 500 (Data Table Error)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        460
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, error: 'database_error', message: $json.error?.message || $json.message || 'n8n Data Table operation failed' } }}",
+        "options": {
+          "responseCode": 500
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook: GET DB State": {
+      "main": [
+        [
+          {
+            "node": "Get Primary DB Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Primary DB Row": {
+      "main": [
+        [
+          {
+            "node": "DB Row Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 (Data Table Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DB Row Exists?": {
+      "main": [
+        [
+          {
+            "node": "Checksum Unchanged?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 (Empty)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checksum Unchanged?": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Unchanged)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 (Full DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: POST DB State": {
+      "main": [
+        [
+          {
+            "node": "Valid DB Payload?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid DB Payload?": {
+      "main": [
+        [
+          {
+            "node": "Upsert Primary DB Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400 (Invalid Payload)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Primary DB Row": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 (Saved)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 500 (Data Table Error)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Dhaka"
+  }
+}

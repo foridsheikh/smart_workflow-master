@@ -1,6 +1,7 @@
 {
   "name": "smart-workflow",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
   "description": "Smart Workflow & Task Allocation System: Express + SQLite API with a React frontend",
   "author": {
@@ -27,8 +28,8 @@
   "scripts": {
     "setup": "npm install && npm --prefix backend install && npm --prefix frontend install",
     "dev": "concurrently -n api,web -c yellow,cyan \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
-    "build": "npm --prefix frontend run build",
     "start": "npm --prefix backend start",
+    "build": "npm --prefix frontend run build",
     "test": "npm --prefix backend test",
     "lint": "npm --prefix frontend run lint",
     "db:reset": "npm --prefix backend run db:reset",

@@ -9,7 +9,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { env, isTest } from './config/env.js';
+import { ensureDbSynced, getStorageMode } from './config/db.js';
 import { SCHEMA_VERSION } from './config/schema.js';
+import { asyncHandler } from './utils/asyncHandler.js';
 import authRoutes from './routes/authRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import departmentRoutes from './routes/departmentRoutes.js';
@@ -60,11 +62,21 @@ app.get('/api/health', (req, res) => {
     status: 'UP',
     system: 'Smart Workflow REST API',
     schemaVersion: SCHEMA_VERSION,
+    storage: getStorageMode(),
     timestamp: new Date().toISOString(),
     environment: env.NODE_ENV,
     author: { name: 'Md Forid Sheikh', url: 'https://github.com/forid0000', github: 'https://github.com/forid0000' }
   });
 });
+
+// Keep Vercel serverless containers synced with n8n Data Tables before handling API routes.
+app.use(
+  '/api',
+  asyncHandler(async (req, res, next) => {
+    await ensureDbSynced();
+    next();
+  })
+);
 
 // Profile photos are public but addressed by unguessable random names.
 app.get('/api/files/avatars/:name', serveAvatar);

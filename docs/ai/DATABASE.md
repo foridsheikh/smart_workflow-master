@@ -46,7 +46,7 @@ erDiagram
 | `employee_skills` | Employee ↔ skill | PK(employee, skill); `numeric_score` **generated** from level (25/50/75/100) |
 | `projects` | Group tasks | `client_name`, `requires_membership` restricts allocation to members; `is_archived` soft delete |
 | `project_members` | Project ↔ employee | PK(project, employee) |
-| `tasks` | Work items | `priority`, `points`, `status` (CHECK), `estimated_hours > 0`, `deadline` (UTC), `completed_at`, `auto_assign_at` |
+| `tasks` | Work items | `priority`, `points`, `status` (CHECK), `estimated_hours > 0`, `deadline` (UTC), `completed_at`, `auto_assign_at`, `auto_assign_attempts`, `auto_assign_paused`, `auto_assign_last_reason` |
 | `task_skills` | Requirements | PK(task, skill); generated `min_numeric_score` |
 | `task_assignments` | Assignment history | `is_current`; **partial unique index**: at most one current assignment per task |
 | `work_logs` | Time tracking | `hours_worked` 0 to 24; `work_date` `YYYY-MM-DD` |
@@ -74,6 +74,7 @@ All foreign keys are enforced (`PRAGMA foreign_keys = ON`). Deleting a task casc
 | 5 | `tasks.auto_assign_at` + partial index `idx_tasks_auto_assign` for scheduled background auto-assignment |
 | 6 | `projects.client_name`, `tasks.points`, `employee_points`, plus backfill of completion points |
 | 7 | Removes payroll tables (`salary_payments`, `payroll_settings`) and payroll columns from `employees` |
+| 8 | Adds `tasks.auto_assign_attempts`, `tasks.auto_assign_paused`, `tasks.auto_assign_last_reason` for n8n deferred auto-assign & 2-backfire tracking |
 
 **Adding a change:** append a new function to `migrations`, never edit a released one. `GET /api/health` reports `schemaVersion`.
 

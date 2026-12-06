@@ -7,9 +7,9 @@ Automated integration tests, static linting, and production build checks are exe
 
 - **Test Suite Location:** `backend/tests/`
 - **Runner Command:** `npm test` (runs `node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand`)
-- **Isolation:** Each test suite runs against an in-memory SQLite database (`DB_FILE=:memory:`) initialized with full migrations (v7) and seed data.
+- **Isolation:** Each test suite runs against an in-memory SQLite database (`DB_FILE=:memory:`) initialized with full migrations (v8) and seed data.
 
-### Test Suite Execution Summary (11 Suites, 115 Tests Passed)
+### Test Suite Execution Summary (11 Suites, 118 Tests Passed)
 
 | # | Suite File | Tests | Coverage Summary |
 | --- | --- | ---: | --- |
@@ -19,12 +19,12 @@ Automated integration tests, static linting, and production build checks are exe
 | 4 | `tests/crud.test.js` | 10 | Departments, skills, employee profiles/skills, projects, membership & archive rules |
 | 5 | `tests/allocation.test.js` | 7 | Scoring weights (40/25/20/15), proficiency curve, project membership, remaining hours |
 | 6 | `tests/workflow.test.js` | 15 | Task lifecycle state machine, assign/reassign/unassign, auto-assign, work logs, comments, history |
-| 7 | `tests/autoAssign.test.js` | 4 | Scheduled auto-assign delay, cancel, due processing, graceful handling when nobody is eligible |
+| 7 | `tests/autoAssign.test.js` | 7 | n8n webhook auth, deferred 2-min queueing, 2-backfire +5m deferral, 3rd-attempt assign/pause, granular n8n endpoints |
 | 8 | `tests/reports.test.js` | 10 | Admin reports (workload, overdue, department, project progress, performance), dashboards, notifications |
 | 9 | `tests/uploads.test.js` | 18 | Task attachments (validation, size/type limits, access control, cleanup), avatars, role changes |
 | 10 | `tests/email.test.js` | 16 | Super-admin SMTP/LOG settings, encryption, transactional outbox, retries, forgot/reset password |
 | 11 | `tests/rankings.test.js` | 5 | Daily/weekly/all-time leaderboards, client points, completion point award & reopen revocation |
-| **Total** | **11 Test Suites** | **115** | **All 115 tests passing** |
+| **Total** | **11 Test Suites** | **118** | **All 118 tests passing** |
 
 ## 2. Frontend Static Analysis & Production Build
 
