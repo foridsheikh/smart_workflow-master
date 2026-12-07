@@ -1,21 +1,33 @@
 import initSqlJs from 'sql.js';
 import path from 'path';
 import fs from 'fs';
-import zlib from 'zlib';
-import crypto from 'crypto';
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { env } from './env.js';
 import { runMigrations, SCHEMA_VERSION } from './schema.js';
 import { populateSeedData } from './seedData.js';
+import {
+  TABLES,
+  allRowEvents,
+  applyRow,
+  drainChanges,
+  ensureTracking,
+  eventForRow,
+  fetchRemoteTables,
+  loadTables,
+  sendEvents,
+  syncEnabled,
+  syncIdle
+} from './rowSync.js';
 
 /*
- * sql.js keeps the whole SQLite database in memory and persists it either:
- *   1. Locally to disk (`backend/data/<DB_FILE>`) when N8N_DB_URL is unset, OR
- *   2. Remotely to n8n Data Tables (`N8N_DB_URL`) for stateless Vercel Serverless!
+ * sql.js keeps the whole SQLite database in memory.
+ *   - Normal server: persisted to `backend/data/<DB_FILE>`.
+ *   - Vercel Serverless: loaded row by row from n8n Data Tables.
+ * With N8N_ROW_SYNC_URL set, every changed row is also sent to n8n (see rowSync.js).
  *
  * All statements and transactions go through one exclusive queue so async writes
- * never interleave, and remote saves are awaited before a serverless request finishes.
+ * never interleave.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -23,7 +35,7 @@ const __dirname = path.dirname(__filename);
 const require = createRequire(import.meta.url);
 
 const inMemory = env.DB_FILE === ':memory:';
-const useN8nDb = !inMemory && Boolean(env.N8N_DB_URL);
+const useN8nDb = !inMemory && env.IS_VERCEL && syncEnabled;
 const dbDir = path.resolve(__dirname, '../../data');
 const dbPath = inMemory || useN8nDb || env.IS_VERCEL ? null : path.resolve(dbDir, env.DB_FILE);
 
@@ -45,8 +57,8 @@ const openDatabase = () => {
 };
 
 export let db = openDatabase();
-let lastRemoteChecksum = null;
-let remoteBootstrapped = false;
+let lastSyncAt = 0;
+let writeCount = 0;
 
 export const getStorageMode = () => (inMemory ? 'memory' : useN8nDb ? 'n8n-data-tables' : 'local-sqlite');
 
@@ -81,94 +93,6 @@ const ensureSchemaAndSeed = () => {
   }
 };
 
-const queryAllRows = (sql) => {
-  const res = db.exec(sql);
-  if (!res.length) return [];
-  const { columns, values } = res[0];
-  return values.map((row) => Object.fromEntries(columns.map((c, i) => [c, row[i]])));
-};
-
-export const extractDomainSnapshot = () => ({
-  employees: queryAllRows(`
-    SELECT e.id AS employeeId, e.employee_code AS employeeCode, e.full_name AS fullName,
-           u.email, u.role, COALESCE(d.name, '') AS department, e.job_position AS jobPosition,
-           e.daily_capacity_hours AS dailyCapacityHours, e.is_active AS isActive
-    FROM employees e
-    INNER JOIN users u ON u.id = e.user_id
-    LEFT JOIN departments d ON d.id = e.department_id
-    ORDER BY e.id ASC
-  `),
-  projects: queryAllRows(`
-    SELECT p.id AS projectId, p.name, COALESCE(p.client_name, '') AS clientName,
-           COALESCE(d.name, '') AS department, p.requires_membership AS requiresMembership,
-           p.is_archived AS isArchived
-    FROM projects p
-    LEFT JOIN departments d ON d.id = p.department_id
-    ORDER BY p.id ASC
-  `),
-  tasks: queryAllRows(`
-    SELECT t.id AS taskId, t.title, p.name AS projectName, t.status, t.priority, t.points,
-           t.estimated_hours AS estimatedHours, t.deadline,
-           COALESCE(e.full_name, '') AS assignedTo,
-           COALESCE(t.auto_assign_at, '') AS autoAssignAt,
-           t.auto_assign_attempts AS autoAssignAttempts,
-           t.auto_assign_paused AS autoAssignPaused
-    FROM tasks t
-    INNER JOIN projects p ON p.id = t.project_id
-    LEFT JOIN task_assignments ta ON ta.task_id = t.id AND ta.is_current = 1
-    LEFT JOIN employees e ON e.id = ta.employee_id
-    ORDER BY t.id ASC
-  `),
-  points: queryAllRows(`
-    SELECT ep.id AS entryId, e.full_name AS employeeName,
-           COALESCE(ep.client_name, '') AS clientName, COALESCE(t.title, '') AS taskTitle,
-           ep.points, ep.source, COALESCE(ep.reason, '') AS reason, ep.awarded_at AS awardedAt
-    FROM employee_points ep
-    INNER JOIN employees e ON e.id = ep.employee_id
-    LEFT JOIN tasks t ON t.id = ep.task_id
-    ORDER BY ep.id ASC
-  `)
-});
-
-const n8nHeaders = () => ({
-  'Content-Type': 'application/json',
-  'x-n8n-secret': env.N8N_WEBHOOK_SECRET
-});
-
-const pushDbToN8n = async () => {
-  if (!useN8nDb) return;
-  const raw = Buffer.from(db.export());
-  const gz = zlib.gzipSync(raw);
-  const checksum = crypto.createHash('sha256').update(gz).digest('hex');
-  const res = await fetch(env.N8N_DB_URL, {
-    method: 'POST',
-    headers: n8nHeaders(),
-    body: JSON.stringify({
-      storeKey: 'primary',
-      schemaVersion: SCHEMA_VERSION,
-      dbBase64: gz.toString('base64'),
-      checksum,
-      byteLength: raw.length
-    })
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to persist DB to n8n (${res.status})`);
-  }
-  lastRemoteChecksum = checksum;
-
-  if (env.N8N_SYNC_TABLES_URL) {
-    try {
-      await fetch(env.N8N_SYNC_TABLES_URL, {
-        method: 'POST',
-        headers: n8nHeaders(),
-        body: JSON.stringify(extractDomainSnapshot())
-      });
-    } catch (err) {
-      console.error('Failed to sync domain tables to n8n:', err.message);
-    }
-  }
-};
-
 /** Writes the database to disk atomically (local mode). */
 export const saveDb = () => {
   if (inMemory || useN8nDb) return;
@@ -182,18 +106,17 @@ export const saveDb = () => {
   }
 };
 
-const saveDbAsync = async () => {
-  if (inMemory) return;
-  if (useN8nDb) {
-    await pushDbToN8n();
-  } else {
-    saveDb();
-  }
+/** Runs after a committed write: queue the changed rows for n8n, then persist. */
+const afterWrite = (skip) => {
+  writeCount += 1;
+  const events = drainChanges(db, skip);
+  saveDb();
+  sendEvents(events);
 };
 
 const initialise = () => {
   if (useN8nDb) {
-    // Remote n8n state is fetched on first request via ensureDbSynced()
+    // Rows are loaded from n8n on the first request via ensureDbSynced()
     return;
   }
   ensureSchemaAndSeed();
@@ -206,8 +129,7 @@ initialise();
 export const resetDatabase = () => {
   db.close();
   db = new SQL.Database();
-  lastRemoteChecksum = null;
-  remoteBootstrapped = false;
+  lastSyncAt = 0;
   ensureSchemaAndSeed();
   saveDb();
 };
@@ -255,42 +177,66 @@ const runExclusive = (fn) => {
   return run;
 };
 
-/**
- * Ensures the in-memory SQLite instance matches the latest snapshot stored in n8n Data Tables.
- * Uses a fast checksum comparison so warm Vercel lambdas skip downloading unchanged blobs.
- */
-export const ensureDbSynced = () => {
-  if (!useN8nDb) return Promise.resolve();
-  return runExclusive(async () => {
-    const qs = remoteBootstrapped && lastRemoteChecksum ? `?checksum=${encodeURIComponent(lastRemoteChecksum)}` : '';
-    const res = await fetch(`${env.N8N_DB_URL}${qs}`, { headers: n8nHeaders() });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch DB state from n8n (${res.status})`);
-    }
-    const payload = await res.json();
-    if (!payload.exists) {
-      db.close();
-      db = new SQL.Database();
-      ensureSchemaAndSeed();
-      await pushDbToN8n();
-      remoteBootstrapped = true;
-      return;
-    }
-    if (payload.unchanged && remoteBootstrapped) {
-      return;
-    }
-    const gz = Buffer.from(payload.dbBase64, 'base64');
-    const raw = zlib.gunzipSync(gz);
+/** Rebuilds the in-memory database from the n8n Data Tables. */
+const hydrate = async () => {
+  await syncIdle();
+  const writesBefore = writeCount;
+  const tables = await fetchRemoteTables();
+  await runExclusive(() => {
+    // A write landed while we were reading: keep the newer local copy and retry later.
+    if (lastSyncAt && writeCount !== writesBefore) return;
     db.close();
-    db = new SQL.Database(raw);
-    const prevVersion = schemaVersionOf(db);
-    ensureSchemaAndSeed();
-    lastRemoteChecksum = payload.checksum;
-    remoteBootstrapped = true;
-    if (prevVersion < SCHEMA_VERSION) {
-      await pushDbToN8n();
+    db = new SQL.Database();
+    runMigrations(db);
+    if (tables.users?.length) {
+      loadTables(db, tables);
+    } else {
+      ensureSchemaAndSeed();
+      sendEvents(allRowEvents(db));
     }
+    lastSyncAt = Date.now();
   });
+};
+
+let hydrating = null;
+
+/** Serverless only: load rows from n8n, then refresh once they are older than N8N_REFRESH_SECONDS. */
+export const ensureDbSynced = async () => {
+  if (!useN8nDb || (lastSyncAt && Date.now() - lastSyncAt < env.N8N_REFRESH_SECONDS * 1000)) return;
+  hydrating ||= hydrate().finally(() => {
+    hydrating = null;
+  });
+  try {
+    await hydrating;
+  } catch (err) {
+    if (!lastSyncAt) throw err;
+    console.error(err.message);
+  }
+};
+
+/** Sends every row to n8n, for the first fill of the Data Tables. */
+export const pushAllRows = async () => {
+  const events = await runExclusive(() => allRowEvents(db));
+  sendEvents(events);
+  await syncIdle();
+  return events.length;
+};
+
+/** Applies one row received from n8n. */
+export const syncRowFromN8n = async (event) => {
+  if (!Object.hasOwn(TABLES, event.table)) {
+    throw Object.assign(new Error(`Unknown table: ${event.table}`), { statusCode: 400 });
+  }
+  try {
+    return await withTransaction((tx) => applyRow(db, tx, event));
+  } catch (err) {
+    // A refused delete (row still referenced) is restored in n8n.
+    if (event.action === 'delete') {
+      const restore = await runExclusive(() => eventForRow(db, event.table, event.id));
+      if (restore) sendEvents([restore]);
+    }
+    throw err;
+  }
 };
 
 /**
@@ -300,8 +246,9 @@ export const ensureDbSynced = () => {
 export const query = (sql, params = []) =>
   runExclusive(async () => {
     db.exec('PRAGMA foreign_keys = ON;');
+    ensureTracking(db);
     const result = execute(sql, params);
-    if (isWrite(result)) await saveDbAsync();
+    if (isWrite(result)) afterWrite();
     return result;
   });
 
@@ -317,6 +264,7 @@ export const queryOne = async (sql, params = []) => {
 export const withTransaction = (callback) =>
   runExclusive(async () => {
     db.exec('PRAGMA foreign_keys = ON;');
+    ensureTracking(db);
     db.exec('BEGIN IMMEDIATE');
     const tx = {
       query: async (sql, params = []) => execute(sql, params),
@@ -325,7 +273,7 @@ export const withTransaction = (callback) =>
     try {
       const result = await callback(tx);
       db.exec('COMMIT');
-      await saveDbAsync();
+      afterWrite(tx.skip);
       return result;
     } catch (error) {
       try {

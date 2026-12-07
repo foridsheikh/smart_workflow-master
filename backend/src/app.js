@@ -71,7 +71,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Keep Vercel serverless containers synced with n8n Data Tables before handling API routes.
+// Vercel serverless: load rows from n8n Data Tables before handling API routes.
 app.use(
   '/api',
   asyncHandler(async (req, res, next) => {

@@ -47,7 +47,13 @@ export const env = {
   // n8n external scheduler integration & deferred auto-assign policy
   N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET || (NODE_ENV === 'production' ? '' : 'smart_workflow_n8n_secret'),
   N8N_DB_URL: process.env.N8N_DB_URL || '',
-  N8N_SYNC_TABLES_URL: process.env.N8N_SYNC_TABLES_URL || '',
+  // Row sync webhook. Falls back to the old N8N_DB_URL host so existing setups need no new variable.
+  N8N_ROW_SYNC_URL:
+    process.env.N8N_ROW_SYNC_URL ||
+    (NODE_ENV !== 'test' && /\/sw-db\/state\/?$/.test(process.env.N8N_DB_URL || '')
+      ? process.env.N8N_DB_URL.replace(/\/state\/?$/, '/row')
+      : ''),
+  N8N_REFRESH_SECONDS: Number(process.env.N8N_REFRESH_SECONDS) || 15,
   AUTO_ASSIGN_DEFAULT_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES) || 2,
   AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES) || 5,
   AUTO_ASSIGN_MAX_BACKFIRES: Number(process.env.AUTO_ASSIGN_MAX_BACKFIRES) || 2,

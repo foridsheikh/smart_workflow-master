@@ -1,10 +1,11 @@
 import crypto from 'crypto';
+import { syncRowFromN8n } from '../config/db.js';
 import { env } from '../config/env.js';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware.js';
 import * as taskRepository from '../repositories/taskRepository.js';
 import * as taskService from '../services/taskService.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { parseId, unauthorized } from '../utils/errors.js';
+import { badRequest, parseId, unauthorized } from '../utils/errors.js';
 import { n8nAssignTaskSchema, n8nDeferTaskSchema, n8nPauseTaskSchema } from '../validators/schemas.js';
 
 const secretsMatch = (provided, expected) => {
@@ -120,4 +121,17 @@ export const pauseDueTask = asyncHandler(async (req, res) => {
     message: 'Task paused for manual assignment',
     data: result
   });
+});
+
+/** One row added, edited or deleted in an n8n Data Table. */
+export const syncRow = asyncHandler(async (req, res) => {
+  const { table, action, id, data } = req.body || {};
+  if (!['create', 'update', 'delete'].includes(action)) {
+    throw badRequest('action must be create, update or delete.');
+  }
+  if (action !== 'delete' && (!data || typeof data !== 'object')) {
+    throw badRequest('data is required.');
+  }
+  const result = await syncRowFromN8n({ table, action, id, data: data || {} });
+  res.status(200).json({ success: true, data: result });
 });

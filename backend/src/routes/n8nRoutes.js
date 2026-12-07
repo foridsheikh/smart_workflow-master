@@ -6,13 +6,15 @@ import {
   getAutoAssignStatus,
   getDueTasks,
   pauseDueTask,
-  runAutoAssignTick
+  runAutoAssignTick,
+  syncRow
 } from '../controllers/n8nController.js';
 
 const router = express.Router();
 
 router.use(authenticateN8nOrAdmin);
 
+router.post('/sync-row', syncRow);
 router.post('/auto-assign', runAutoAssignTick);
 router.get('/auto-assign/status', getAutoAssignStatus);
 router.get('/auto-assign/due', getDueTasks);
