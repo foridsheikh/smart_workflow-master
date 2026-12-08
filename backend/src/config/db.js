@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { env } from './env.js';
 import { readSchemaVersion, runMigrations, SCHEMA_VERSION } from './schema.js';
 import { populateSeedData } from './seedData.js';
-import { applyRow, flushOutbox, queueAllRows, queueRow, scheduleFlush, syncEnabled, syncIdle } from './rowSync.js';
+import { ackBatch, applyRow, flushOutbox, pullBatch, queueAllRows, queueRow, scheduleFlush, syncEnabled, syncIdle } from './rowSync.js';
 
 /*
  * One libSQL database for every mode:
@@ -192,6 +192,12 @@ export const flushSync = async () => {
   const [{ pending }] = await syncExecutor.query('SELECT COUNT(*) AS pending FROM sync_outbox');
   return { sent, pending: Number(pending) };
 };
+
+/** Pull mode: the oldest outbox entries as events, plus their ids for the ack. */
+export const pullSyncBatch = (limit) => pullBatch(syncExecutor, limit);
+
+/** Pull mode: removes the entries n8n has stored. */
+export const ackSyncBatch = (ids) => ackBatch(syncExecutor, ids);
 
 /** Queues every row for n8n (first fill or repair) and sends it. */
 export const pushAllRows = async () => {

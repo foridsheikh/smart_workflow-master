@@ -1,5 +1,6 @@
 import { api, login, ACCOUNTS, futureDate } from './helpers.js';
 import { skillComponentScore, WEIGHTS } from '../src/services/allocationEngine.js';
+import { query } from '../src/config/db.js';
 
 describe('Allocation engine scoring', () => {
   it('weights sum to 1', () => {
@@ -32,6 +33,25 @@ describe('Allocation engine with live data', () => {
     const nusrat = after.body.data.recommendations.find((r) => r.employeeName === 'Nusrat Jahan');
     expect(nusrat.isEligible).toBe(false);
     expect(nusrat.failureReasons.join(' ')).toMatch(/member/);
+  });
+
+  it('never recommends employees whose account is not approved or is disabled', async () => {
+    const names = async () =>
+      (await api(admin).get('/tasks/7/recommendations')).body.data.recommendations.map((r) => r.employeeName);
+    // Sarah Khan is seeded with a PENDING account.
+    expect(await names()).not.toContain('Sarah Khan');
+    expect(await names()).toContain('Jane Smith');
+
+    const jane = "email = 'jane.smith@smartworkflow.org'";
+    try {
+      for (const state of ["approval_status = 'PENDING'", "approval_status = 'REJECTED'", 'is_active = 0']) {
+        await query(`UPDATE users SET ${state} WHERE ${jane}`);
+        expect(await names()).not.toContain('Jane Smith');
+        await query(`UPDATE users SET approval_status = 'APPROVED', is_active = 1 WHERE ${jane}`);
+      }
+    } finally {
+      await query(`UPDATE users SET approval_status = 'APPROVED', is_active = 1 WHERE ${jane}`);
+    }
   });
 
   it('penalises deadline fit when a candidate cannot finish in time', async () => {

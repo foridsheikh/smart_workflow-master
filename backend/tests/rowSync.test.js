@@ -156,3 +156,29 @@ it('pushes every synced row on request', async () => {
   expect(events.every((e) => Object.hasOwn(TABLES, e.table) && e.action === 'update')).toBe(true);
   expect(events.filter((e) => e.table === 'users').every((e) => !('password_hash' in e.data))).toBe(true);
 });
+
+describe('pull mode (n8n reads the outbox)', () => {
+  const n8n = (req) => req.set('x-n8n-secret', process.env.N8N_WEBHOOK_SECRET);
+  const pull = () => n8n(request(app).get('/api/n8n/sync/pull?limit=50'));
+  const ack = (ids) => n8n(request(app).post('/api/n8n/sync/ack')).send({ ids });
+
+  it('hands out a batch, keeps it until acked, then removes only the acked ids', async () => {
+    n8nDown = true; // the push fails, so the change stays in the outbox
+    await db.query("UPDATE skills SET name = 'Pulled Skill' WHERE id = 1");
+    await db.flushSync();
+
+    const first = (await pull()).body.data;
+    expect(first.events).toEqual(expect.arrayContaining([expect.objectContaining({ table: 'skills', id: '1', data: expect.objectContaining({ name: 'Pulled Skill' }) })]));
+    // No ack yet (e.g. n8n failed mid-write): the same batch comes back.
+    expect((await pull()).body.data.ids).toEqual(first.ids);
+
+    expect((await ack(first.ids)).body.data.removed).toBe(first.ids.length);
+    expect((await pull()).body.data.ids).not.toEqual(expect.arrayContaining(first.ids));
+  });
+
+  it('refuses a malformed ack and calls without the secret', async () => {
+    expect((await ack('1,2')).status).toBe(400);
+    expect((await ack([0])).status).toBe(400);
+    expect((await request(app).get('/api/n8n/sync/pull')).status).toBe(401);
+  });
+});

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { flushSync as flushOutbox, syncRowFromN8n } from '../config/db.js';
+import { ackSyncBatch, flushSync as flushOutbox, pullSyncBatch, syncRowFromN8n } from '../config/db.js';
 import { env } from '../config/env.js';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware.js';
 import * as taskRepository from '../repositories/taskRepository.js';
@@ -152,4 +152,19 @@ export const syncRow = asyncHandler(async (req, res) => {
 /** Sends pending outbox rows to n8n now. */
 export const flushSync = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: await flushOutbox() });
+});
+
+/** Pull mode: n8n reads the next outbox batch (nothing is removed until it acks). */
+export const pullSync = asyncHandler(async (req, res) => {
+  const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 200));
+  res.status(200).json({ success: true, data: await pullSyncBatch(limit) });
+});
+
+/** Pull mode: n8n confirms which outbox ids it has stored in its Data Tables. */
+export const ackSync = asyncHandler(async (req, res) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length > 500 || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
+    throw badRequest('ids must be an array of up to 500 positive integers.');
+  }
+  res.status(200).json({ success: true, data: { removed: await ackSyncBatch(ids) } });
 });

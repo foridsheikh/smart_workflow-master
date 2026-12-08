@@ -19,6 +19,8 @@ const columnsByTable = Object.fromEntries(await Promise.all(Object.keys(TABLES).
 const BACKEND_URL = 'https://smartworkflow-seven.vercel.app';
 const MAX_DELETES = 50;
 const POLL_SECONDS = 15;
+const PULL_SECONDS = 30;
+const PULL_LIMIT = 200;
 const LEDGER = 'sw_sync_ledger';
 const credentials = { httpHeaderAuth: { id: '3B4XAWV6pAkkSTVo', name: 'Smart Workflow Secret Header' } };
 
@@ -144,7 +146,9 @@ const BODY = "$('Split events').item.json";
 webhook('Webhook: POST row', [0, 1400], 'POST', 'sw-db/row', 'lastNode');
 add('Split events', 'code', 2, [220, 1400], {
   jsCode: `const TABLES = ${JSON.stringify(names)};
-const body = $input.first().json.body || {};
+// Pushed: { body: { events } } from the webhook. Pulled: { data: { ids, events } } from the backend.
+const input = $input.first().json;
+const body = input.body || input.data || {};
 const events = Array.isArray(body.events) ? body.events : [body];
 const bad = events.find((e) => !TABLES.includes(e?.table) || !e.id || !['create', 'update', 'delete'].includes(e.action) || (e.action !== 'delete' && !e.data));
 if (bad) throw new Error('Expected { events: [{ table, action, id, data }] }, got ' + JSON.stringify(bad).slice(0, 200));
@@ -171,6 +175,41 @@ dataTable('Ledger: remember', [1100, 2100], LEDGER, 'upsert', {
   }),
   options: {}
 });
+
+// --- 1b. Backend -> n8n by pull (the backend cannot always reach n8n) -------
+note('Note: Pull', [0, 1000], 900, `### Backend → n8n (pull, every ${PULL_SECONDS} s)\nReads up to ${PULL_LIMIT} outbox entries, writes them through the same nodes as the webhook, then acks their ids. The ack branch sits lower, so it runs only after every write succeeded; a failure leaves the batch to be pulled again.`);
+add(`Pull: every ${PULL_SECONDS} seconds`, 'scheduleTrigger', 1.2, [-660, 1400], { rule: { interval: [{ field: 'seconds', secondsInterval: PULL_SECONDS }] } });
+add(
+  'Pull: fetch outbox batch',
+  'httpRequest',
+  4.2,
+  [-440, 1400],
+  { method: 'GET', url: `${BACKEND_URL}/api/n8n/sync/pull?limit=${PULL_LIMIT}`, authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth', options: { timeout: 20000 } },
+  { credentials }
+);
+condition('Pull: anything new?', [-220, 1400], '={{ ($json.data?.ids ?? []).length > 0 }}');
+add(
+  'Pull: ack stored ids',
+  'httpRequest',
+  4.2,
+  [220, 1700],
+  {
+    method: 'POST',
+    url: `${BACKEND_URL}/api/n8n/sync/ack`,
+    authentication: 'genericCredentialType',
+    genericAuthType: 'httpHeaderAuth',
+    sendBody: true,
+    specifyBody: 'json',
+    jsonBody: "={{ JSON.stringify({ ids: $('Pull: fetch outbox batch').first().json.data.ids }) }}",
+    options: { timeout: 20000 }
+  },
+  { credentials, executeOnce: true }
+);
+link(`Pull: every ${PULL_SECONDS} seconds`, 'Pull: fetch outbox batch');
+link('Pull: fetch outbox batch', 'Pull: anything new?');
+// Order matters: n8n (v1) runs the upper branch to the end before the lower one.
+link('Pull: anything new?', 'Split events', 0);
+link('Pull: anything new?', 'Pull: ack stored ids', 0);
 
 const values = (t, source, rowId) =>
   Object.fromEntries(COLS[t].map((c) => [c, c === 'row_id' ? `={{ String(${rowId}) }}` : `={{ ${source}.${c} }}`]));

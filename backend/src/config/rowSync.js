@@ -183,6 +183,23 @@ export const syncIdle = async () => {
   }
 };
 
+/*
+ * Pull mode, for when this server cannot reach n8n: n8n reads a batch, writes it
+ * to its Data Tables, then acknowledges the outbox ids. Nothing is deleted before
+ * the ack, so a failed run simply receives the same batch again (writes are upserts).
+ */
+export const pullBatch = async (ex, limit = BATCH_SIZE) => {
+  const entries = await ex.query('SELECT id, tbl, op, row_key FROM sync_outbox ORDER BY id LIMIT ?', [limit]);
+  const [{ pending }] = await ex.query('SELECT COUNT(*) AS pending FROM sync_outbox');
+  return { ids: entries.map((e) => Number(e.id)), events: await buildEvents(ex, entries), pending: Number(pending) };
+};
+
+export const ackBatch = async (ex, ids) => {
+  if (!ids.length) return 0;
+  const { affectedRows } = await ex.query(`DELETE FROM sync_outbox WHERE id IN (${ids.map(() => '?').join(', ')})`, ids);
+  return affectedRows;
+};
+
 /** Queues every synced row, for the first fill of the Data Tables or a repair. */
 export const queueAllRows = async (ex) => {
   let total = 0;
