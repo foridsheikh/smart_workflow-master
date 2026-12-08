@@ -188,6 +188,22 @@ export const getDueAutoAssignTasks = (ex = defaultExecutor, graceSeconds = 0) =>
     [`-${Math.max(0, Math.floor(Number(graceSeconds) || 0))} seconds`]
   );
 
+// Timers ending within the next `withinSeconds` (overdue ones included), earliest first.
+export const getUpcomingAutoAssignTasks = (withinSeconds, ex = defaultExecutor) =>
+  ex.query(
+    `SELECT t.id AS taskId, t.auto_assign_at AS autoAssignAt
+     FROM tasks t
+     LEFT JOIN task_assignments ta ON t.id = ta.task_id AND ta.is_current = 1
+     WHERE t.status = 'PENDING'
+       AND ta.id IS NULL
+       AND t.auto_assign_paused = 0
+       AND t.auto_assign_at IS NOT NULL
+       AND t.auto_assign_at <= DATETIME('now', ?)
+     ORDER BY t.auto_assign_at ASC
+     LIMIT 50`,
+    [`+${Math.max(0, Math.floor(Number(withinSeconds) || 0))} seconds`]
+  );
+
 export const getAutoAssignQueueSummary = async (ex = defaultExecutor) => {
   const queued = await ex.query(
     `SELECT t.id, t.title, t.priority, t.auto_assign_at, t.auto_assign_attempts, t.auto_assign_last_reason,

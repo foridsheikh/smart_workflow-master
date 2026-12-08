@@ -6,6 +6,7 @@ import * as taskRepository from '../repositories/taskRepository.js';
 import * as taskService from '../services/taskService.js';
 import { notifyAutoAssignScheduled } from '../services/autoAssignNotifier.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { fromSqlDateTime } from '../utils/dates.js';
 import { badRequest, parseId, unauthorized } from '../utils/errors.js';
 import { n8nAssignTaskSchema, n8nDeferTaskSchema, n8nPauseTaskSchema } from '../validators/schemas.js';
 
@@ -63,6 +64,14 @@ export const runAutoAssignTick = asyncHandler(async (req, res) => {
       results
     }
   });
+});
+
+/** n8n polls this and sets a Wait for each timer's exact second (no inbound call to n8n needed). */
+export const getUpcomingTasks = asyncHandler(async (req, res) => {
+  const withinSeconds = Math.min(600, Math.max(0, Number(req.query.withinSeconds) || 45));
+  const rows = await taskRepository.getUpcomingAutoAssignTasks(withinSeconds);
+  const items = rows.map((r) => ({ taskId: r.taskId, autoAssignAt: fromSqlDateTime(r.autoAssignAt).toISOString() }));
+  res.status(200).json({ success: true, data: { checkedAt: new Date().toISOString(), withinSeconds, items } });
 });
 
 export const getAutoAssignStatus = asyncHandler(async (req, res) => {

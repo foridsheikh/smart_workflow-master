@@ -27,7 +27,7 @@ export const notifyAutoAssignScheduled = async (...taskIds) => {
           autoAssignAt: fromSqlDateTime(task.auto_assign_at).toISOString(),
           backendUrl: backendUrl()
         }),
-        signal: AbortSignal.timeout(4000)
+        signal: AbortSignal.timeout(2000)
       });
       if (!res.ok) console.warn(`[auto-assign notify] n8n answered ${res.status} for task ${taskId}`);
     } catch (err) {

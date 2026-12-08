@@ -629,9 +629,9 @@
         760
       ],
       "parameters": {
-        "width": 860,
-        "height": 300,
-        "content": "## Instant path\nThe backend POSTs `{ taskId, autoAssignAt }` here whenever a timer is set. The Wait node resumes at that exact second and runs the due-task router on the backend. The 2-minute schedule above stays as a backup."
+        "width": 1180,
+        "height": 520,
+        "content": "## Instant path (exact second)\nEvery 30 s n8n asks the backend for timers ending in the next 45 s, then waits for each one (+1 s for clock drift) and runs the due-task router. n8n only calls out, so it works even when the backend cannot reach n8n. The optional webhook below takes a push from the backend instead. The 2-minute schedule above stays as a backup; duplicate runs are harmless because each assignment re-checks the task in a transaction."
       }
     },
     {
@@ -641,7 +641,7 @@
       "typeVersion": 2,
       "position": [
         160,
-        900
+        1120
       ],
       "webhookId": "dfb1bb31-2bd0-412b-b6d2-1735bc02825a",
       "parameters": {
@@ -665,7 +665,7 @@
       "typeVersion": 1.1,
       "position": [
         420,
-        900
+        1120
       ],
       "webhookId": "7ad687e9-c138-4a04-8bd6-8e1dd44f2f05",
       "parameters": {
@@ -680,7 +680,7 @@
       "typeVersion": 4.2,
       "position": [
         680,
-        900
+        1120
       ],
       "parameters": {
         "method": "POST",
@@ -700,6 +700,122 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
+    },
+    {
+      "id": "swta-poll-trigger",
+      "name": "Instant: Every 30 Seconds",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        900
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "swta-poll-fetch",
+      "name": "Instant: Fetch Upcoming Timers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        900
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://smartworkflow-seven.vercel.app/api/n8n/auto-assign/upcoming?withinSeconds=45",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      }
+    },
+    {
+      "id": "swta-poll-split",
+      "name": "Instant: One Item per Timer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        900
+      ],
+      "parameters": {
+        "jsCode": "// Earliest first, so each Wait in the loop ends at its own timer.\nconst items = $input.first().json?.data?.items ?? [];\nreturn items\n  .sort((a, b) => Date.parse(a.autoAssignAt) - Date.parse(b.autoAssignAt))\n  .map((t) => ({ json: { body: t } }));"
+      }
+    },
+    {
+      "id": "swta-poll-loop",
+      "name": "Instant: Loop Timers",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        820,
+        900
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "swta-poll-wait",
+      "name": "Instant: Wait Until Timer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        980
+      ],
+      "webhookId": "c51c8aa1-75dd-4ac3-b74d-fd8db4cd82f9",
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ DateTime.fromISO($json.body.autoAssignAt).plus({ seconds: 1 }).toISO() }}"
+      }
+    },
+    {
+      "id": "swta-poll-run",
+      "name": "Instant: Run At Timer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        980
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://smartworkflow-seven.vercel.app/api/n8n/auto-assign",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -990,6 +1106,73 @@
         [
           {
             "node": "Instant: Run Due Auto-Assign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: Every 30 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Instant: Fetch Upcoming Timers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: Fetch Upcoming Timers": {
+      "main": [
+        [
+          {
+            "node": "Instant: One Item per Timer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: One Item per Timer": {
+      "main": [
+        [
+          {
+            "node": "Instant: Loop Timers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: Loop Timers": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Instant: Wait Until Timer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: Wait Until Timer": {
+      "main": [
+        [
+          {
+            "node": "Instant: Run At Timer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: Run At Timer": {
+      "main": [
+        [
+          {
+            "node": "Instant: Loop Timers",
             "type": "main",
             "index": 0
           }

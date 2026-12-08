@@ -5,6 +5,7 @@ import {
   deferDueTask,
   getAutoAssignStatus,
   getDueTasks,
+  getUpcomingTasks,
   pauseDueTask,
   flushSync,
   runAutoAssignTick,
@@ -21,6 +22,7 @@ router.post('/flush', flushSync);
 router.post('/auto-assign', runAutoAssignTick);
 router.get('/auto-assign/status', getAutoAssignStatus);
 router.get('/auto-assign/due', getDueTasks);
+router.get('/auto-assign/upcoming', getUpcomingTasks);
 router.post('/tasks/:id/assign', assignDueTask);
 router.post('/tasks/:id/defer', deferDueTask);
 router.post('/tasks/:id/pause', pauseDueTask);
