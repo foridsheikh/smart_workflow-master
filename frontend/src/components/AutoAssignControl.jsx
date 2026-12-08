@@ -106,9 +106,21 @@ export function AutoAssignBanner({ task, onUpdated }) {
   }
 
   const { isExpired, formatted } = useRemainingTime(task.auto_assign_at, () => {
-    // When timer hits 0, refresh shortly after in case n8n already processed it
-    setTimeout(refreshAll, 3000)
+    // At 0 the read itself triggers the backend fallback, so refresh right away,
+    // then once more in case n8n's exact-time run landed a moment later.
+    refreshAll()
+    setTimeout(refreshAll, 2000)
   })
+
+  // n8n polls every 2 minutes, so keep refreshing while the task is overdue.
+  // Each refresh also lets the backend fallback assign it if n8n missed it.
+  const waiting = isExpired && task.status === 'PENDING' && !task.assigned_employee_id && !task.auto_assign_paused
+  useEffect(() => {
+    if (!waiting) return undefined
+    const id = setInterval(refreshAll, 15000)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting])
 
   const cancelMutation = useMutation({
     mutationFn: () => tasksApi.cancelAutoAssign(task.id),

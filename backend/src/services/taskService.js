@@ -617,8 +617,25 @@ export const n8nPauseDueTask = (taskId, { reason } = {}) =>
     return applyAutoAssignPause(tx, task, pauseReason, maxBackfires);
   });
 
-export const processDueAutoAssignments = async () => {
-  const dueTasks = await taskRepository.getDueAutoAssignTasks();
+/*
+ * Backup for n8n: page reads call this and assign tasks overdue by at least
+ * AUTO_ASSIGN_FALLBACK_GRACE_SECONDS. A transaction re-checks each task, so racing n8n is safe.
+ * Throttled per server instance. Never throws: it must not break the page that triggered it.
+ */
+const FALLBACK_COOLDOWN_MS = 5_000;
+let lastFallbackRun = 0;
+export const runAutoAssignFallback = async () => {
+  if (Date.now() - lastFallbackRun < FALLBACK_COOLDOWN_MS) return;
+  lastFallbackRun = Date.now();
+  try {
+    await processDueAutoAssignments({ graceSeconds: env.AUTO_ASSIGN_FALLBACK_GRACE_SECONDS });
+  } catch (err) {
+    console.error('[auto-assign fallback]', err.message);
+  }
+};
+
+export const processDueAutoAssignments = async ({ graceSeconds = 0 } = {}) => {
+  const dueTasks = await taskRepository.getDueAutoAssignTasks(defaultExecutor, graceSeconds);
   if (!dueTasks.length) return [];
 
   const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;

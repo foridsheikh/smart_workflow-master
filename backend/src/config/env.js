@@ -68,6 +68,14 @@ export const env = {
   AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES) || 5,
   AUTO_ASSIGN_MAX_BACKFIRES: Number(process.env.AUTO_ASSIGN_MAX_BACKFIRES) || 2,
   AUTO_ASSIGN_MIN_IDEAL_SCORE: Number(process.env.AUTO_ASSIGN_MIN_IDEAL_SCORE) || 70,
+  // Page reads assign tasks overdue by at least this long (0 = as soon as they are due).
+  AUTO_ASSIGN_FALLBACK_GRACE_SECONDS: Math.max(0, Number(process.env.AUTO_ASSIGN_FALLBACK_GRACE_SECONDS) || 0),
+  // n8n webhook that waits until a task's exact due time. Derived from N8N_DB_URL's host when unset.
+  N8N_AUTO_ASSIGN_WEBHOOK_URL:
+    process.env.N8N_AUTO_ASSIGN_WEBHOOK_URL ||
+    (NODE_ENV !== 'test' && /\/webhook\/sw-db\/state\/?$/.test(process.env.N8N_DB_URL || '')
+      ? process.env.N8N_DB_URL.replace(/\/sw-db\/state\/?$/, '/sw-auto-assign/schedule')
+      : ''),
   ALLOWED_ORIGINS: [
     ...(process.env.ALLOWED_ORIGINS
       ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)

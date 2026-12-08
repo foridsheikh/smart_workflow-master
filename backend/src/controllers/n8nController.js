@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware.js';
 import * as taskRepository from '../repositories/taskRepository.js';
 import * as taskService from '../services/taskService.js';
+import { notifyAutoAssignScheduled } from '../services/autoAssignNotifier.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { badRequest, parseId, unauthorized } from '../utils/errors.js';
 import { n8nAssignTaskSchema, n8nDeferTaskSchema, n8nPauseTaskSchema } from '../validators/schemas.js';
@@ -42,6 +43,7 @@ export const authenticateN8nOrAdmin = (req, res, next) => {
 
 export const runAutoAssignTick = asyncHandler(async (req, res) => {
   const results = await taskService.processDueAutoAssignments();
+  await notifyAutoAssignScheduled(...results.filter((r) => r.outcome === 'DEFERRED').map((r) => r.taskId));
   const summary = {
     assigned: results.filter((r) => r.outcome === 'ASSIGNED').length,
     deferred: results.filter((r) => r.outcome === 'DEFERRED').length,
@@ -106,6 +108,7 @@ export const deferDueTask = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id, 'task id');
   const data = n8nDeferTaskSchema.parse(req.body || {});
   const result = await taskService.n8nDeferDueTask(id, data);
+  await notifyAutoAssignScheduled(id);
   res.status(200).json({
     success: true,
     message: `Task deferred (backfire #${result.backfireCount}/${result.maxBackfires})`,

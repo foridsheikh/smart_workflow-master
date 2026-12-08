@@ -103,7 +103,7 @@
             {
               "id": "cfg-backend-url",
               "name": "backendUrl",
-              "value": "={{ ($('Smart Workflow Webhook').isExecuted && $('Smart Workflow Webhook').first()?.json?.body?.backendUrl) ? $('Smart Workflow Webhook').first().json.body.backendUrl.replace(/\\/+$/, '') : 'https://smartworkflow-seven.vercel.app' }}",
+              "value": "https://smartworkflow-seven.vercel.app",
               "type": "string"
             },
             {
@@ -122,20 +122,14 @@
       "name": "Fetch Due Tasks & Candidates",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
       "position": [
         660,
         300
       ],
-      "onError": "continueErrorOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3B4XAWV6pAkkSTVo",
-          "name": "Smart Workflow Secret Header"
-        }
-      },
       "parameters": {
         "method": "GET",
         "url": "={{ $('Config: Backend URL').item.json.backendUrl + '/api/n8n/auto-assign/due' }}",
@@ -143,6 +137,12 @@
         "genericAuthType": "httpHeaderAuth",
         "options": {
           "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
         }
       }
     },
@@ -266,20 +266,14 @@
       "name": "Assign Ideal Candidate",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
       "position": [
         2000,
         140
       ],
-      "onError": "continueErrorOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3B4XAWV6pAkkSTVo",
-          "name": "Smart Workflow Secret Header"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/assign' }}",
@@ -291,6 +285,12 @@
         "options": {
           "timeout": 15000
         }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
       }
     },
     {
@@ -298,20 +298,14 @@
       "name": "Backfire (+5 min Defer)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
       "position": [
         2000,
         320
       ],
-      "onError": "continueErrorOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3B4XAWV6pAkkSTVo",
-          "name": "Smart Workflow Secret Header"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/defer' }}",
@@ -322,6 +316,12 @@
         "jsonBody": "={{ { delayMinutes: $('Split Due Tasks').item.json.backfireDelayMinutes, reason: $('Split Due Tasks').item.json.bestCandidate ? ('Best candidate (' + $('Split Due Tasks').item.json.bestCandidate.employeeName + ') score=' + $('Split Due Tasks').item.json.bestCandidate.totalScore + ', workload=' + $('Split Due Tasks').item.json.bestCandidate.workloadPercentage + '%') : 'No eligible candidate available right now' } }}",
         "options": {
           "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
         }
       }
     },
@@ -363,20 +363,14 @@
       "name": "Assign Final Attempt",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
       "position": [
         2280,
         420
       ],
-      "onError": "continueErrorOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3B4XAWV6pAkkSTVo",
-          "name": "Smart Workflow Secret Header"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/assign' }}",
@@ -388,6 +382,12 @@
         "options": {
           "timeout": 15000
         }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
       }
     },
     {
@@ -395,20 +395,14 @@
       "name": "Pause for Manual Handling",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput",
       "position": [
         2280,
         580
       ],
-      "onError": "continueErrorOutput",
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 3000,
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3B4XAWV6pAkkSTVo",
-          "name": "Smart Workflow Secret Header"
-        }
-      },
       "parameters": {
         "method": "POST",
         "url": "={{ $('Config: Backend URL').first().json.backendUrl + '/api/n8n/tasks/' + $('Split Due Tasks').item.json.taskId + '/pause' }}",
@@ -419,6 +413,12 @@
         "jsonBody": "={{ { reason: 'Paused after 2 backfires (3rd check): no eligible candidate matched skills/membership.' } }}",
         "options": {
           "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
         }
       }
     },
@@ -618,6 +618,88 @@
         760
       ],
       "parameters": {}
+    },
+    {
+      "id": "swta-instant-note",
+      "name": "Instant: Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        100,
+        760
+      ],
+      "parameters": {
+        "width": 860,
+        "height": 300,
+        "content": "## Instant path\nThe backend POSTs `{ taskId, autoAssignAt }` here whenever a timer is set. The Wait node resumes at that exact second and runs the due-task router on the backend. The 2-minute schedule above stays as a backup."
+      }
+    },
+    {
+      "id": "swta-instant-webhook",
+      "name": "Instant: Schedule Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        900
+      ],
+      "webhookId": "dfb1bb31-2bd0-412b-b6d2-1735bc02825a",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sw-auto-assign/schedule",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      }
+    },
+    {
+      "id": "swta-instant-wait",
+      "name": "Instant: Wait Until Due",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        420,
+        900
+      ],
+      "webhookId": "7ad687e9-c138-4a04-8bd6-8e1dd44f2f05",
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ DateTime.fromISO($json.body.autoAssignAt).plus({ seconds: 1 }).toISO() }}"
+      }
+    },
+    {
+      "id": "swta-instant-run",
+      "name": "Instant: Run Due Auto-Assign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        900
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://smartworkflow-seven.vercel.app/api/n8n/auto-assign",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
     }
   ],
   "connections": {
@@ -891,10 +973,32 @@
           }
         ]
       ]
+    },
+    "Instant: Schedule Webhook": {
+      "main": [
+        [
+          {
+            "node": "Instant: Wait Until Due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instant: Wait Until Due": {
+      "main": [
+        [
+          {
+            "node": "Instant: Run Due Auto-Assign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
-    "executionOrder": "v1",
-    "timezone": "Asia/Dhaka"
+    "timezone": "Asia/Dhaka",
+    "executionOrder": "v1"
   }
 }

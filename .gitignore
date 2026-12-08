@@ -32,3 +32,6 @@ backend/uploads/
 backend/.env
 .env
 backend/data/*.db
+
+.vercel
+.env*

@@ -173,7 +173,8 @@ export const pauseAutoAssign = (taskId, lastReason, ex = defaultExecutor) =>
     [lastReason ?? null, taskId]
   );
 
-export const getDueAutoAssignTasks = (ex = defaultExecutor) =>
+// graceSeconds > 0 returns only tasks overdue by at least that long (fallback path).
+export const getDueAutoAssignTasks = (ex = defaultExecutor, graceSeconds = 0) =>
   ex.query(
     `SELECT t.id, t.title, t.created_by, t.auto_assign_at, t.auto_assign_attempts
      FROM tasks t
@@ -182,8 +183,9 @@ export const getDueAutoAssignTasks = (ex = defaultExecutor) =>
        AND ta.id IS NULL
        AND t.auto_assign_paused = 0
        AND t.auto_assign_at IS NOT NULL
-       AND t.auto_assign_at <= DATETIME('now')
-     ORDER BY t.auto_assign_at ASC`
+       AND t.auto_assign_at <= DATETIME('now', ?)
+     ORDER BY t.auto_assign_at ASC`,
+    [`-${Math.max(0, Math.floor(Number(graceSeconds) || 0))} seconds`]
   );
 
 export const getAutoAssignQueueSummary = async (ex = defaultExecutor) => {
