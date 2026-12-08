@@ -1,253 +1,251 @@
 /*
- * Single-row sync between SQLite and n8n Data Tables.
+ * Two-way row sync between the database and n8n Data Tables.
  *
- * Outbound: TEMP triggers note every inserted/updated/deleted row (including
- * cascades), and each one is POSTed to n8n as { table, action, id, data }
- * without blocking the API response.
- * Inbound: applyRow() writes one n8n row back into SQLite.
+ * Outbound (transactional outbox): triggers (schema migration 9) add a row to
+ * `sync_outbox` in the same transaction as every insert/update/delete, so a
+ * committed change can never be lost. flushOutbox() sends pending rows to n8n
+ * in batches after the response; a failed batch stays queued and is retried
+ * with a growing delay.
+ * Inbound: applyRow() writes one row edited in n8n back into the database.
+ *
+ * Private tables and columns (syncTables.js) never leave the database.
  */
-import bcrypt from 'bcryptjs';
 import { env } from './env.js';
+import { TABLES, isPrivateColumn } from './syncTables.js';
 
-/** Every schema table and its primary key, parents before children. */
-export const TABLES = {
-  departments: ['id'],
-  users: ['id'],
-  employees: ['id'],
-  skills: ['id'],
-  employee_skills: ['employee_id', 'skill_id'],
-  projects: ['id'],
-  project_members: ['project_id', 'employee_id'],
-  tasks: ['id'],
-  task_skills: ['task_id', 'skill_id'],
-  task_assignments: ['id'],
-  work_logs: ['id'],
-  task_history: ['id'],
-  comments: ['id'],
-  attachments: ['id'],
-  notifications: ['id'],
-  employee_points: ['id'],
-  email_settings: ['id'],
-  email_outbox: ['id'],
-  password_resets: ['id']
-};
+export { TABLES };
 
 export const syncEnabled = Boolean(env.N8N_ROW_SYNC_URL);
 
-const rowsOf = (db, sql, params = []) => {
-  const stmt = db.prepare(sql);
-  try {
-    stmt.bind(params);
-    const rows = [];
-    while (stmt.step()) rows.push(stmt.getAsObject());
-    return rows;
-  } finally {
-    stmt.free();
-  }
-};
+const BATCH_SIZE = 200;
+const MAX_ROUNDS = 25;
+
+const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+
+/** The row id used in n8n: "5", or "3:7" for composite keys. */
+const idOf = (key) => key.join(':');
+
+const whereKey = (table) => TABLES[table].map((c) => `${c} = ?`).join(' AND ');
+
+const readRow = async (ex, table, key) =>
+  (await ex.query(`SELECT * FROM ${table} WHERE ${whereKey(table)}`, key))[0] || null;
+
+/** Drops private columns before a row leaves the database. */
+export const publicRow = (table, row) =>
+  row && Object.fromEntries(Object.entries(row).filter(([column]) => !isPrivateColumn(table, column)));
 
 /** Column metadata; generated columns are flagged because they cannot be written. */
-export const columnsOf = (db, table) =>
-  rowsOf(db, `PRAGMA table_xinfo(${table})`).map((c) => ({
+export const columnsOf = async (ex, table) =>
+  (await ex.query(`PRAGMA table_xinfo(${table})`)).map((c) => ({
     name: c.name,
-    type: c.type.toUpperCase(),
+    type: String(c.type).toUpperCase(),
     notNull: c.notnull === 1,
     hasDefault: c.dflt_value !== null,
     generated: c.hidden > 1
   }));
 
-const whereKey = (table) => TABLES[table].map((c) => `${c} = ?`).join(' AND ');
-
-/** The row id used in n8n: "5", or "3:7" for composite keys. */
-const idOf = (key) => key.join(':');
-
-const readRow = (db, table, key) => rowsOf(db, `SELECT * FROM ${table} WHERE ${whereKey(table)}`, key)[0] || null;
-
 // ---------------------------------------------------------------------------
-// Change tracking
+// Outbound
 // ---------------------------------------------------------------------------
 
-/** Installs the TEMP triggers. db.export() drops them, so this runs before every statement. */
-export const ensureTracking = (db) => {
-  if (!syncEnabled || db.exec("SELECT 1 FROM sqlite_temp_master WHERE name = '_sync_changes'").length) return;
-  db.exec('CREATE TEMP TABLE _sync_changes (seq INTEGER PRIMARY KEY, tbl TEXT, op TEXT, key TEXT)');
-  for (const [table, pk] of Object.entries(TABLES)) {
-    for (const [event, op, ref] of [['INSERT', 'create', 'NEW'], ['UPDATE', 'update', 'NEW'], ['DELETE', 'delete', 'OLD']]) {
-      db.exec(`
-        CREATE TEMP TRIGGER _sync_${table}_${op} AFTER ${event} ON main.${table}
-        BEGIN
-          INSERT INTO _sync_changes (tbl, op, key)
-          VALUES ('${table}', '${op}', json_array(${pk.map((c) => `${ref}.${c}`).join(', ')}));
-        END`);
-    }
+/** Current rows for many keys of one table, in one query. */
+const readRows = async (ex, table, keys) => {
+  const pk = TABLES[table];
+  const rows = new Map();
+  for (let i = 0; i < keys.length; i += 100) {
+    const chunk = keys.slice(i, i + 100);
+    const found = await ex.query(
+      `SELECT * FROM ${table} WHERE (${pk.join(', ')}) IN (VALUES ${chunk.map(() => `(${pk.map(() => '?').join(', ')})`).join(', ')})`,
+      chunk.flat()
+    );
+    for (const row of found) rows.set(idOf(pk.map((c) => row[c])), row);
   }
+  return rows;
 };
 
-/** Collects pending changes as one event per row. `skip` omits the row n8n itself just sent. */
-export const drainChanges = (db, skip = null) => {
-  if (!syncEnabled) return [];
-  const changes = rowsOf(db, 'SELECT tbl, op, key FROM _sync_changes ORDER BY seq');
-  if (!changes.length) return [];
-  db.exec('DELETE FROM _sync_changes');
-
+/** Turns outbox entries into one event per row, carrying the row as it is now. */
+export const buildEvents = async (ex, entries) => {
   const firstOp = new Map();
-  for (const { tbl, op, key } of changes) {
-    if (!firstOp.has(`${tbl}|${key}`)) firstOp.set(`${tbl}|${key}`, { table: tbl, op, key: JSON.parse(key) });
+  for (const { tbl, op, row_key: rowKey } of entries) {
+    if (!Object.hasOwn(TABLES, tbl)) continue;
+    const key = JSON.parse(rowKey);
+    const id = idOf(key);
+    if (!firstOp.has(`${tbl}|${id}`)) firstOp.set(`${tbl}|${id}`, { table: tbl, op, key, id });
   }
 
+  const keysByTable = new Map();
+  for (const { table, key } of firstOp.values()) {
+    if (!keysByTable.has(table)) keysByTable.set(table, []);
+    keysByTable.get(table).push(key);
+  }
+  const current = new Map();
+  for (const [table, keys] of keysByTable) current.set(table, await readRows(ex, table, keys));
+
   const events = [];
-  for (const { table, op, key } of firstOp.values()) {
-    const id = idOf(key);
-    if (skip && skip.table === table && skip.id === id) continue;
-    const data = readRow(db, table, key);
-    if (data) events.push({ table, action: op === 'create' ? 'create' : 'update', id, data });
+  for (const { table, op, id } of firstOp.values()) {
+    const data = current.get(table).get(id);
+    if (data) events.push({ table, action: op === 'create' ? 'create' : 'update', id, data: publicRow(table, data) });
+    // Created and deleted before it was ever sent: n8n never needs to hear about it.
     else if (op !== 'create') events.push({ table, action: 'delete', id, data: null });
   }
   return events;
 };
 
-export const eventForRow = (db, table, id) => {
-  const data = readRow(db, table, String(id).split(':').map(Number));
-  return data ? { table, action: 'update', id: String(id), data } : null;
+const postBatch = async (events) => {
+  const res = await fetch(env.N8N_ROW_SYNC_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-n8n-secret': env.N8N_WEBHOOK_SECRET },
+    body: JSON.stringify({ events }),
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!res.ok) throw new Error(`n8n answered HTTP ${res.status}`);
 };
 
-// ---------------------------------------------------------------------------
-// Outbound queue (fire-and-forget, order preserved)
-// ---------------------------------------------------------------------------
+/** Seconds to wait before retrying a batch that failed `attempts` times: 5s, 20s, 45s … capped at 5 min. */
+const retryDelaySeconds = (attempts) => Math.min(300, 5 * (attempts + 1) ** 2);
 
-const headers = () => ({ 'Content-Type': 'application/json', 'x-n8n-secret': env.N8N_WEBHOOK_SECRET });
-
-const post = async (event) => {
-  for (let attempt = 1; attempt <= 3; attempt++) {
+const drain = async (ex) => {
+  let sent = 0;
+  for (let round = 0; round < MAX_ROUNDS; round++) {
+    const entries = await ex.query(
+      `SELECT id, tbl, op, row_key, attempts FROM sync_outbox
+       WHERE next_attempt_at IS NULL OR next_attempt_at <= DATETIME('now')
+       ORDER BY id LIMIT ?`,
+      [BATCH_SIZE]
+    );
+    if (!entries.length) break;
+    const ids = entries.map((e) => e.id);
+    const marks = ids.map(() => '?').join(', ');
     try {
-      const res = await fetch(env.N8N_ROW_SYNC_URL, {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify(event),
-        signal: AbortSignal.timeout(10000)
-      });
-      if (res.ok) return;
-      if (attempt === 3) throw new Error(`HTTP ${res.status}`);
+      const events = await buildEvents(ex, entries);
+      if (events.length) await postBatch(events);
+      // Only the entries that were read are removed; newer ones go in the next round.
+      await ex.query(`DELETE FROM sync_outbox WHERE id IN (${marks})`, ids);
+      sent += events.length;
     } catch (err) {
-      if (attempt === 3) {
-        console.error(`n8n sync failed: ${event.action} ${event.table}#${event.id}: ${err.message}`);
-        return;
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, attempt * 500));
-  }
-};
-
-let queue = Promise.resolve();
-
-export const sendEvents = (events) => {
-  if (!syncEnabled || !events.length) return;
-  for (const event of events) queue = queue.then(() => post(event));
-  // Vercel freezes the function after the response unless the work is registered here.
-  globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(queue);
-};
-
-/** Resolves when everything queued so far has been sent. */
-export const syncIdle = () => queue;
-
-// ---------------------------------------------------------------------------
-// Bulk read (serverless cold start)
-// ---------------------------------------------------------------------------
-
-export const fetchRemoteTables = async () => {
-  const res = await fetch(`${env.N8N_ROW_SYNC_URL}s`, { headers: headers(), signal: AbortSignal.timeout(20000) });
-  const payload = res.ok ? await res.json() : null;
-  if (!payload?.success || !payload.tables) {
-    throw new Error(`Failed to read tables from n8n (${res.status})`);
-  }
-  return payload.tables;
-};
-
-const cleanValue = (column, value) => {
-  if (value === undefined || value === null) return null;
-  if (typeof value === 'boolean') return value ? 1 : 0;
-  if (value === '' && column.type !== 'TEXT') return null;
-  return value;
-};
-
-/** Writable column values present in `data`; blanks that SQLite would reject are left out. */
-const valuesFrom = (columns, data, inserting) =>
-  columns
-    .filter((c) => !c.generated && Object.hasOwn(data, c.name))
-    .map((c) => [c.name, cleanValue(c, data[c.name])])
-    .filter(([name, value]) => {
-      const column = columns.find((c) => c.name === name);
-      return value !== null || (!column.notNull && !(inserting && column.hasDefault));
-    });
-
-/** Replaces the contents of a freshly migrated database with the n8n rows. */
-export const loadTables = (db, tables) => {
-  db.exec('PRAGMA foreign_keys = OFF');
-  db.exec('BEGIN');
-  for (const [table, pk] of Object.entries(TABLES)) {
-    const columns = columnsOf(db, table);
-    db.exec(`DELETE FROM ${table}`);
-    for (const row of tables[table] || []) {
-      const data = { ...row };
-      if (pk[0] === 'id') data.id = row.row_id;
-      // Rows added in n8n that have no id yet are picked up by the n8n poll instead.
-      if (pk.some((c) => data[c] === null || data[c] === undefined || data[c] === '')) continue;
-      const values = valuesFrom(columns, data, true);
-      db.run(
-        `INSERT OR REPLACE INTO ${table} (${values.map(([n]) => n).join(', ')}) VALUES (${values.map(() => '?').join(', ')})`,
-        values.map(([, v]) => v)
+      const attempts = Math.max(...entries.map((e) => Number(e.attempts))) + 1;
+      console.error(`n8n sync: ${entries.length} change(s) kept for retry (attempt ${attempts}): ${err.message}`);
+      await ex.query(
+        `UPDATE sync_outbox SET attempts = attempts + 1, next_attempt_at = DATETIME('now', ?) WHERE id IN (${marks})`,
+        [`+${retryDelaySeconds(attempts - 1)} seconds`, ...ids]
       );
+      break;
     }
   }
-  db.exec('COMMIT');
-  db.exec('PRAGMA foreign_keys = ON');
+  return sent;
 };
 
-export const allRowEvents = (db) =>
-  Object.entries(TABLES).flatMap(([table, pk]) =>
-    rowsOf(db, `SELECT * FROM ${table}`).map((data) => ({
-      table,
-      action: 'update',
-      id: idOf(pk.map((c) => data[c])),
-      data
-    }))
-  );
+let flushing = null;
+let rerun = false;
+
+/**
+ * Sends everything due in the outbox. Concurrent calls share one run; a call
+ * made while a run is active triggers one more pass so nothing is left behind.
+ */
+export const flushOutbox = (ex) => {
+  if (!syncEnabled) return Promise.resolve(0);
+  if (flushing) {
+    rerun = true;
+    return flushing;
+  }
+  flushing = (async () => {
+    let sent = 0;
+    do {
+      rerun = false;
+      sent += await drain(ex);
+    } while (rerun);
+    return sent;
+  })().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+};
+
+let timer = null;
+
+/** Coalesces the writes of one request into a single flush, sent after the response. */
+export const scheduleFlush = (ex) => {
+  if (!syncEnabled || timer) return;
+  const pending = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      timer = null;
+      flushOutbox(ex).catch((err) => console.error(`n8n sync: ${err.message}`)).finally(resolve);
+    }, 25);
+  });
+  // Vercel freezes the function after the response unless the work is registered here.
+  globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(pending);
+};
+
+/** Waits for a scheduled flush and any run in progress (tests, shutdown). */
+export const syncIdle = async () => {
+  while (timer || flushing) {
+    await (flushing || new Promise((resolve) => setTimeout(resolve, 30)));
+  }
+};
+
+/** Queues every synced row, for the first fill of the Data Tables or a repair. */
+export const queueAllRows = async (ex) => {
+  let total = 0;
+  for (const [table, pk] of Object.entries(TABLES)) {
+    const { affectedRows } = await ex.query(
+      `INSERT INTO sync_outbox (tbl, op, row_key) SELECT '${table}', 'update', json_array(${pk.join(', ')}) FROM ${table}`
+    );
+    total += affectedRows;
+  }
+  return total;
+};
+
+/** Queues one row to be sent again (used when n8n asks to delete a row the database must keep). */
+export const queueRow = (ex, table, id) =>
+  ex.query("INSERT INTO sync_outbox (tbl, op, row_key) VALUES (?, 'update', ?)", [table, JSON.stringify(String(id).split(':').map(Number))]);
 
 // ---------------------------------------------------------------------------
 // Inbound
 // ---------------------------------------------------------------------------
 
+/** Writable column values present in `data`; blanks that SQLite would reject are left out. */
+const valuesFrom = (columns, data, inserting) =>
+  columns
+    .filter((c) => !c.generated && Object.hasOwn(data, c.name))
+    .map((c) => {
+      let value = data[c.name];
+      if (value === undefined || value === null) value = null;
+      else if (typeof value === 'boolean') value = value ? 1 : 0;
+      else if (value === '' && c.type !== 'TEXT') value = null;
+      return [c, value];
+    })
+    .filter(([c, value]) => value !== null || (!c.notNull && !(inserting && c.hasDefault)))
+    .map(([c, value]) => [c.name, value]);
+
 /**
- * Applies one n8n row inside a transaction. `tx.query` is the db.js executor.
- * Returns the stored row so n8n can write back generated ids and defaults.
+ * Applies one n8n row inside a transaction and returns the stored row, so n8n
+ * can write back generated ids and defaults. The change is not echoed back.
  */
-export const applyRow = async (db, tx, { table, action, id, data = {} }) => {
+export const applyRow = async (tx, { table, action, id, data = {} }) => {
+  if (!Object.hasOwn(TABLES, table)) throw badRequest(`Unknown table: ${table}`);
   const pk = TABLES[table];
   const given = id === undefined || id === null || id === '' ? null : String(id).split(':').map(Number);
   let key = given || (pk.length > 1 ? pk.map((c) => Number(data?.[c])) : null);
   if (key && (key.length !== pk.length || !key.every((n) => Number.isInteger(n) && n > 0))) key = null;
-  if (!key && (given || pk.length > 1 || action === 'delete')) {
-    throw Object.assign(new Error(`Invalid id for ${table}.`), { statusCode: 400 });
-  }
+  if (!key && (given || pk.length > 1 || action === 'delete')) throw badRequest(`Invalid id for ${table}.`);
+
+  const forgetEcho = (rowKey) =>
+    tx.query('DELETE FROM sync_outbox WHERE tbl = ? AND row_key = ?', [table, JSON.stringify(rowKey)]);
 
   if (action === 'delete') {
-    tx.skip = { table, id: idOf(key) };
     await tx.query(`DELETE FROM ${table} WHERE ${whereKey(table)}`, key);
+    await forgetEcho(key);
     return { table, action, id: idOf(key), data: null };
   }
 
-  const input = { ...data };
-  delete input.id;
+  const input = Object.fromEntries(Object.entries(data || {}).filter(([c]) => c !== 'id' && !isPrivateColumn(table, c)));
   if (key) pk.forEach((c, i) => (input[c] = key[i]));
-  // A plain-text password typed into n8n is hashed before it is stored.
-  if (table === 'users' && input.password_hash && !String(input.password_hash).startsWith('$2')) {
-    input.password_hash = bcrypt.hashSync(String(input.password_hash), env.BCRYPT_ROUNDS);
-  }
 
-  const columns = columnsOf(db, table);
-  const exists = key ? readRow(db, table, key) : null;
-  const values = valuesFrom(columns, input, !exists);
+  const exists = key ? await readRow(tx, table, key) : null;
+  // A login needs a password and a role, which n8n is never given.
+  if (!exists && table === 'users') throw badRequest('Users can only be created on the website.');
 
+  const values = valuesFrom(await columnsOf(tx, table), input, !exists);
   if (exists) {
     const sets = values.filter(([name]) => !pk.includes(name));
     if (sets.length) {
@@ -264,6 +262,6 @@ export const applyRow = async (db, tx, { table, action, id, data = {} }) => {
     key ||= [insertId];
   }
 
-  tx.skip = { table, id: idOf(key) };
-  return { table, action: exists ? 'update' : 'create', id: idOf(key), data: readRow(db, table, key) };
+  await forgetEcho(key);
+  return { table, action: exists ? 'update' : 'create', id: idOf(key), data: publicRow(table, await readRow(tx, table, key)) };
 };

@@ -205,16 +205,13 @@ const notifications = [
   [2, 'New registration', 'Sarah Khan registered and is awaiting approval.', 'REGISTRATION']
 ];
 
-export const populateSeedData = (db) => {
+/** Inserts the demo data as one atomic batch (a single round trip on hosted libSQL). */
+export const populateSeedData = async (client) => {
   const passwordHash = bcrypt.hashSync(DEMO_PASSWORD, 10);
-  const run = (sql, params) => {
-    const stmt = db.prepare(sql);
-    stmt.run(params);
-    stmt.free();
-  };
+  const statements = [];
+  const run = (sql, args) => statements.push({ sql, args });
 
-  db.exec('BEGIN');
-  try {
+  {
     for (const d of departments) {
       run('INSERT OR IGNORE INTO departments (id, name, description) VALUES (?, ?, ?)', d);
     }
@@ -311,9 +308,6 @@ export const populateSeedData = (db) => {
     for (const n of notifications) {
       run('INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)', n);
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
   }
+  await client.batch(statements, 'write');
 };

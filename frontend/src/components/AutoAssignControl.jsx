@@ -22,16 +22,20 @@ function useRemainingTime(targetDate, onExpire) {
     const d = parseServerDate(targetDate)
     if (!d) return
 
+    // Fire onExpire once per target time, then stop ticking: the value stays 0 after expiry.
+    let timer = null
     const tick = () => {
       const diff = Math.max(0, Math.floor((d.getTime() - Date.now()) / 1000))
       setTimeLeft(diff)
-      if (diff === 0 && onExpireRef.current) {
-        onExpireRef.current()
+      if (diff === 0) {
+        clearInterval(timer)
+        onExpireRef.current?.()
+        return false
       }
+      return true
     }
 
-    tick()
-    const timer = setInterval(tick, 1000)
+    if (tick()) timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
   }, [targetDate])
 

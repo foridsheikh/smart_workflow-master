@@ -5,14 +5,20 @@
 import fs from 'fs';
 import { createRequire } from 'module';
 import { runMigrations } from '../backend/src/config/schema.js';
-import { TABLES, columnsOf } from '../backend/src/config/rowSync.js';
+import { TABLES, isPrivateColumn } from '../backend/src/config/syncTables.js';
 
-const initSqlJs = createRequire(new URL('../backend/package.json', import.meta.url))('sql.js');
-const db = new (await initSqlJs()).Database();
-runMigrations(db);
+// Build an empty database from the migrations to read every table's columns.
+const { createClient } = createRequire(new URL('../backend/package.json', import.meta.url))('@libsql/client');
+const db = createClient({ url: ':memory:' });
+await runMigrations(db);
+const columnsOf = async (t) =>
+  // Generated columns are included: n8n shows them, the backend ignores them on the way in.
+  (await db.execute(`PRAGMA table_xinfo(${t})`)).rows.map((c) => ({ name: c.name, type: String(c.type).toUpperCase() }));
+const columnsByTable = Object.fromEntries(await Promise.all(Object.keys(TABLES).map(async (t) => [t, await columnsOf(t)])));
 
 const BACKEND_URL = 'https://smartworkflow-seven.vercel.app';
 const MAX_DELETES = 50;
+const POLL_SECONDS = 15;
 const LEDGER = 'sw_sync_ledger';
 const credentials = { httpHeaderAuth: { id: '3B4XAWV6pAkkSTVo', name: 'Smart Workflow Secret Header' } };
 
@@ -23,8 +29,9 @@ const schema = Object.fromEntries(
     t,
     [
       { name: 'row_id', type: 'string' },
-      ...columnsOf(db, t)
-        .filter((c) => c.name !== 'id')
+      ...columnsByTable[t]
+        // Private columns (password hash, role) never exist in n8n.
+        .filter((c) => c.name !== 'id' && !isPrivateColumn(t, c.name))
         .map((c) => ({ name: c.name, type: /INT|REAL/.test(c.type) ? 'number' : 'string' }))
     ]
   ])
@@ -100,13 +107,15 @@ const byTable = (name, position, expression) =>
 const respond = (name, position, code, body) =>
   add(name, 'respondToWebhook', 1.1, position, { respondWith: 'json', responseBody: body, options: { responseCode: code } });
 
-const webhook = (name, position, httpMethod, path) =>
+// 'lastNode' answers only after every write has finished, so a failed write
+// fails the request and the backend keeps the batch in its outbox for a retry.
+const webhook = (name, position, httpMethod, path, responseMode = 'responseNode') =>
   add(
     name,
     'webhook',
     2,
     position,
-    { authentication: 'headerAuth', httpMethod, path, responseMode: 'responseNode', options: {} },
+    { authentication: 'headerAuth', httpMethod, path, responseMode, ...(responseMode === 'lastNode' ? { responseData: 'firstEntryJson' } : {}), options: {} },
     { webhookId: `swdb-${httpMethod.toLowerCase()}-${path.split('/').pop()}`, credentials }
   );
 
@@ -129,30 +138,30 @@ let previous = add('Setup: create tables', 'manualTrigger', 1, [0, -240], {});
   previous = node;
 });
 
-// --- 1. Backend -> n8n: one row per request ---------------------------------
-note('Note: Row in', [0, 0], 900, '### Backend → n8n\n`POST /webhook/sw-db/row` `{ table, action, id, data }`');
-const BODY = "$('Webhook: POST row').first().json.body";
-webhook('Webhook: POST row', [0, 1400], 'POST', 'sw-db/row');
-condition(
-  'Valid event?',
-  [220, 1400],
-  `={{ ${JSON.stringify(names)}.includes($json.body?.table) && Boolean($json.body.id) && (['delete'].includes($json.body.action) || Boolean($json.body.data)) }}`
-);
-condition('Is delete?', [440, 1300], '={{ $json.body.action === "delete" }}');
-byTable('Delete: by table', [660, 700], '$json.body.table');
-byTable('Upsert: by table', [660, 2100], '$json.body.table');
-respond('Respond 200 (Row)', [1320, 1400], 200, '={{ { success: true } }}');
-respond('Respond 400', [440, 1600], 400, "={{ { success: false, message: 'Expected { table, action, id, data }' } }}");
-link('Webhook: POST row', 'Valid event?');
-link('Valid event?', 'Is delete?', 0);
-link('Valid event?', 'Respond 400', 1);
+// --- 1. Backend -> n8n: a batch of rows per request ------------------------
+note('Note: Row in', [0, 0], 900, '### Backend → n8n\n`POST /webhook/sw-db/row` `{ events: [{ table, action, id, data }] }` from the backend outbox. Answers after all writes, so a failure is retried by the backend.');
+const BODY = "$('Split events').item.json";
+webhook('Webhook: POST row', [0, 1400], 'POST', 'sw-db/row', 'lastNode');
+add('Split events', 'code', 2, [220, 1400], {
+  jsCode: `const TABLES = ${JSON.stringify(names)};
+const body = $input.first().json.body || {};
+const events = Array.isArray(body.events) ? body.events : [body];
+const bad = events.find((e) => !TABLES.includes(e?.table) || !e.id || !['create', 'update', 'delete'].includes(e.action) || (e.action !== 'delete' && !e.data));
+if (bad) throw new Error('Expected { events: [{ table, action, id, data }] }, got ' + JSON.stringify(bad).slice(0, 200));
+return events.map((json) => ({ json, pairedItem: 0 }));`
+});
+condition('Is delete?', [440, 1400], '={{ $json.action === "delete" }}');
+byTable('Delete: by table', [660, 700], '$json.table');
+byTable('Upsert: by table', [660, 2100], '$json.table');
+link('Webhook: POST row', 'Split events');
+link('Split events', 'Is delete?');
 link('Is delete?', 'Delete: by table', 0);
 link('Is delete?', 'Upsert: by table', 1);
 
 dataTable('Ledger: forget', [1100, 700], LEDGER, 'deleteRows', {
   ...where([['tbl', `={{ ${BODY}.table }}`], ['row_id', `={{ String(${BODY}.id) }}`]]),
   options: {}
-}, { executeOnce: true });
+});
 dataTable('Ledger: remember', [1100, 2100], LEDGER, 'upsert', {
   ...where([['tbl', `={{ ${BODY}.table }}`], ['row_id', `={{ String(${BODY}.id) }}`]]),
   columns: mapping(ledgerSchema, {
@@ -162,8 +171,6 @@ dataTable('Ledger: remember', [1100, 2100], LEDGER, 'upsert', {
   }),
   options: {}
 });
-link('Ledger: forget', 'Respond 200 (Row)');
-link('Ledger: remember', 'Respond 200 (Row)');
 
 const values = (t, source, rowId) =>
   Object.fromEntries(COLS[t].map((c) => [c, c === 'row_id' ? `={{ String(${rowId}) }}` : `={{ ${source}.${c} }}`]));
@@ -184,34 +191,16 @@ names.forEach((t, i) => {
   link(`Upsert sw_${t}`, 'Ledger: remember');
 });
 
-// --- 2. Read all tables (poll + backend cold start) -------------------------
-note('Note: Read', [0, 3700], 900, '### n8n → Backend (every minute) and `GET /webhook/sw-db/rows`\nBoth read all tables. The ledger is read first so a row being written is never mistaken for a deleted one.');
-add('Every minute', 'scheduleTrigger', 1.2, [0, 3900], { rule: { interval: [{ field: 'minutes', minutesInterval: 1 }] } });
-webhook('Webhook: GET all rows', [0, 4100], 'GET', 'sw-db/rows');
+// --- 2. Read all tables (poll) --------------------------------------------
+note('Note: Read', [0, 3700], 900, `### n8n → Backend (every ${POLL_SECONDS} s)\nReads the ledger first so a row being written is never mistaken for a deleted one.`);
+add(`Every ${POLL_SECONDS} seconds`, 'scheduleTrigger', 1.2, [0, 3900], { rule: { interval: [{ field: 'seconds', secondsInterval: POLL_SECONDS }] } });
 previous = null;
 [LEDGER, ...names.map((t) => `sw_${t}`)].forEach((tableName, i) => {
   const node = dataTable(`Read ${tableName}`, [220 * (i + 1), 4000], tableName, 'get', { returnAll: true }, { executeOnce: true });
-  if (previous) link(previous, node);
-  else {
-    link('Every minute', node);
-    link('Webhook: GET all rows', node);
-  }
+  link(previous || `Every ${POLL_SECONDS} seconds`, node);
   previous = node;
 });
-
-condition('Cold start request?', [0, 4400], "={{ $('Webhook: GET all rows').isExecuted }}");
-link(previous, 'Cold start request?');
-
 const readRows = "const rowsOf = (name) => $(`Read ${name}`).all().map((i) => i.json).filter((r) => r.id);";
-add('Collect tables', 'code', 2, [220, 4300], {
-  jsCode: `${readRows}
-const tables = {};
-for (const table of ${JSON.stringify(names)}) tables[table] = rowsOf(\`sw_\${table}\`);
-return [{ json: { success: true, tables } }];`
-});
-respond('Respond 200 (All rows)', [440, 4300], 200, '={{ $json }}');
-link('Cold start request?', 'Collect tables', 0);
-link('Collect tables', 'Respond 200 (All rows)');
 
 // --- 3. Find edits made inside n8n and send them to the backend -------------
 add('Plan changes', 'code', 2, [220, 4600], {
@@ -266,7 +255,7 @@ condition('Accepted?', [880, 4600], '={{ $json.success === true }}');
 condition('Was delete?', [1100, 4600], '={{ $json.data.action === "delete" }}');
 byTable('Write back: by table', [1320, 4900], '$json.data.table');
 add('Rejected by backend', 'noOp', 1, [1100, 4800], {});
-link('Cold start request?', 'Plan changes', 1);
+link(previous, 'Plan changes');
 link('Plan changes', 'Config: Backend URL');
 link('Config: Backend URL', 'Send row to backend');
 link('Send row to backend', 'Accepted?');
@@ -305,7 +294,7 @@ const workflow = {
   name: 'Smart Workflow — Database Server (Row Sync)',
   nodes,
   connections,
-  // The poll runs every minute: keep only failed executions.
+  // The poll runs every few seconds: keep only failed executions.
   settings: { executionOrder: 'v1', timezone: 'Asia/Dhaka', saveDataSuccessExecution: 'none' }
 };
 fs.writeFileSync(new URL('./smart-workflow-db-server.workflow.json', import.meta.url), `${JSON.stringify(workflow, null, 2)}\n`);

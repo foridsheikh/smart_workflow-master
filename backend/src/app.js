@@ -9,7 +9,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { configErrors, env, isTest } from './config/env.js';
-import { ensureDbSynced, getStorageMode } from './config/db.js';
+import { ensureDbReady, getStorageMode } from './config/db.js';
 import { SCHEMA_VERSION } from './config/schema.js';
 import { asyncHandler } from './utils/asyncHandler.js';
 import authRoutes from './routes/authRoutes.js';
@@ -33,6 +33,8 @@ import { notFoundHandler } from './middleware/notFoundHandler.js';
 const app = express();
 
 app.disable('x-powered-by');
+// One proxy hop (Vercel / a reverse proxy) so req.ip is the real client and rate limits are per user.
+app.set('trust proxy', 1);
 app.use(helmet());
 app.use((req, res, next) => {
   res.setHeader('X-Crafted-By', 'Md Forid Sheikh');
@@ -71,7 +73,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Vercel serverless: load rows from n8n Data Tables before handling API routes.
+// Every API route waits until the database has been opened and migrated.
 app.use(
   '/api',
   asyncHandler(async (req, res, next) => {
@@ -81,7 +83,7 @@ app.use(
         message: `Server misconfigured: ${configErrors.join(' ')}`
       });
     }
-    await ensureDbSynced();
+    await ensureDbReady();
     next();
   })
 );

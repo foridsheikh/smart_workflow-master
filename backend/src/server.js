@@ -4,7 +4,7 @@
  */
 import app from './app.js';
 import { env } from './config/env.js';
-import { saveDb } from './config/db.js';
+import { closeDb, flushSync } from './config/db.js';
 import { startMailWorker, stopMailWorker } from './services/mailService.js';
 
 const server = app.listen(env.PORT, '0.0.0.0', () => {
@@ -17,6 +17,10 @@ const server = app.listen(env.PORT, '0.0.0.0', () => {
   if (env.EMAIL_WORKER) startMailWorker();
 });
 
+// Retries n8n batches that failed earlier (new changes are sent right after each write).
+const syncTimer = setInterval(() => flushSync().catch((err) => console.error(`n8n sync: ${err.message}`)), 30_000);
+syncTimer.unref();
+
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
     console.error(`Port ${env.PORT} is already in use. Stop the other process or set PORT in backend/.env.`);
@@ -27,10 +31,10 @@ server.on('error', (err) => {
 });
 
 const shutdown = (signal) => {
-  console.log(`${signal} received: flushing database and shutting down.`);
+  console.log(`${signal} received: sending queued n8n changes and shutting down.`);
   stopMailWorker();
-  saveDb();
-  server.close(() => process.exit(0));
+  clearInterval(syncTimer);
+  server.close(() => closeDb().finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 3000).unref();
 };
 process.on('SIGINT', () => shutdown('SIGINT'));

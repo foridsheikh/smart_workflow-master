@@ -7,9 +7,7 @@ import { toSqlDateTime } from '../src/utils/dates.js';
 import { ACCOUNTS, api, app, login } from './helpers.js';
 
 describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
-  beforeEach(() => {
-    resetDatabase();
-  });
+  beforeEach(() => resetDatabase());
 
   const adminUser = { id: 2, fullName: 'System Administrator', isAdmin: true };
   const pastTime = () => toSqlDateTime(new Date(Date.now() - 5000));

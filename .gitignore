@@ -27,3 +27,8 @@ backend/uploads/
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# Secrets and live data (never commit)
+backend/.env
+.env
+backend/data/*.db

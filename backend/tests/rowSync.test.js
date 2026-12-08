@@ -2,47 +2,61 @@ import { jest } from '@jest/globals';
 
 process.env.N8N_ROW_SYNC_URL = 'http://n8n.test/webhook/sw-db/row';
 
-const sent = [];
+// Every POST to n8n is recorded; `n8nDown` makes it fail like an outage.
+const batches = [];
+let n8nDown = false;
 global.fetch = jest.fn(async (url, options) => {
-  sent.push(JSON.parse(options.body));
-  return { ok: true };
+  if (n8nDown) return { ok: false, status: 503 };
+  batches.push(JSON.parse(options.body).events);
+  return { ok: true, status: 200 };
 });
 
 const { default: request } = await import('supertest');
 const { default: app } = await import('../src/app.js');
 const db = await import('../src/config/db.js');
-const { TABLES, syncIdle, loadTables, allRowEvents } = await import('../src/config/rowSync.js');
+const { TABLES, PRIVATE_TABLES } = await import('../src/config/syncTables.js');
 
 const syncRow = (body) =>
-  request(app).post('/api/n8n/sync-row').set('x-n8n-secret', 'smart_workflow_n8n_secret').send(body);
+  request(app).post('/api/n8n/sync-row').set('x-n8n-secret', process.env.N8N_WEBHOOK_SECRET).send(body);
 
-const flush = async () => {
-  await syncIdle();
-  return sent.splice(0);
+/** Waits for the background flush and returns every event sent since the last call. */
+const sent = async () => {
+  await db.syncIdle();
+  return batches.splice(0).flat();
 };
+const outbox = () => db.query('SELECT * FROM sync_outbox');
 
 beforeEach(async () => {
-  db.resetDatabase();
-  await flush();
+  n8nDown = false;
+  await db.resetDatabase();
+  await db.flushSync(); // the seed rows
+  await sent();
 });
 
-it('covers every table in the schema', () => {
-  const names = db.db
-    .exec("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")[0]
-    .values.map(([n]) => n);
-  expect(Object.keys(TABLES).sort()).toEqual(names.sort());
+it('syncs every table except the private ones', async () => {
+  const names = (await db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")).map((t) => t.name);
+  expect([...Object.keys(TABLES), ...PRIVATE_TABLES].sort()).toEqual(names.sort());
 });
 
-it('sends one event per changed row, including cascades', async () => {
+it('sends one batch per request with one event per changed row, including cascades', async () => {
   const { insertId } = await db.query('INSERT INTO departments (name) VALUES (?)', ['Sync']);
-  expect(await flush()).toEqual([
-    expect.objectContaining({ table: 'departments', action: 'create', id: String(insertId) })
-  ]);
+  expect(await sent()).toEqual([expect.objectContaining({ table: 'departments', action: 'create', id: String(insertId) })]);
 
+  fetch.mockClear();
   await db.query('DELETE FROM tasks WHERE id = 1');
-  const events = await flush();
+  const events = await sent();
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(events).toContainEqual({ table: 'tasks', action: 'delete', id: '1', data: null });
   expect(events.some((e) => e.table === 'task_skills' && e.action === 'delete')).toBe(true);
+  expect(await outbox()).toEqual([]);
+});
+
+it('collapses several writes to one row into a single event with the final values', async () => {
+  await db.withTransaction(async (tx) => {
+    await tx.query("UPDATE skills SET name = 'first' WHERE id = 1");
+    await tx.query("UPDATE skills SET name = 'final' WHERE id = 1");
+  });
+  expect(await sent()).toEqual([expect.objectContaining({ table: 'skills', id: '1', data: expect.objectContaining({ name: 'final' }) })]);
 });
 
 it('sends nothing for a rolled back transaction', async () => {
@@ -52,7 +66,32 @@ it('sends nothing for a rolled back transaction', async () => {
       throw new Error('boom');
     })
   ).rejects.toThrow('boom');
-  expect(await flush()).toEqual([]);
+  expect(await sent()).toEqual([]);
+  expect(await outbox()).toEqual([]);
+});
+
+it('keeps changes while n8n is down and sends them once it is back', async () => {
+  n8nDown = true;
+  await db.query('INSERT INTO departments (name) VALUES (?)', ['Offline']);
+  await db.syncIdle();
+  const [kept] = await outbox();
+  expect(kept).toMatchObject({ tbl: 'departments', op: 'create', attempts: 1 });
+  expect(kept.next_attempt_at).not.toBeNull();
+
+  n8nDown = false;
+  await db.query('UPDATE sync_outbox SET next_attempt_at = NULL'); // the retry delay has passed
+  expect(await sent()).toEqual([expect.objectContaining({ table: 'departments', data: expect.objectContaining({ name: 'Offline' }) })]);
+  expect(await outbox()).toEqual([]);
+});
+
+it('never sends private tables or columns', async () => {
+  await db.query("UPDATE users SET role = 'ADMIN', password_hash = 'x' WHERE id = 3");
+  await db.query("INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (3, 'h', DATETIME('now', '+1 hour'))");
+  const events = await sent();
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ table: 'users', id: '3' });
+  expect(events[0].data).not.toHaveProperty('password_hash');
+  expect(events[0].data).not.toHaveProperty('role');
 });
 
 it('creates, updates and deletes a row coming from n8n without echoing it', async () => {
@@ -66,7 +105,7 @@ it('creates, updates and deletes a row coming from n8n without echoing it', asyn
 
   expect((await syncRow({ table: 'skills', action: 'delete', id })).status).toBe(200);
   expect(await db.queryOne('SELECT * FROM skills WHERE id = ?', [id])).toBeNull();
-  expect(await flush()).toEqual([]);
+  expect(await sent()).toEqual([]);
 });
 
 it('handles composite keys and ignores generated columns', async () => {
@@ -81,26 +120,39 @@ it('handles composite keys and ignores generated columns', async () => {
   expect(res.body.data.data.numeric_score).toBe(100);
 });
 
-it('hashes a plain password for a user added in n8n', async () => {
-  const res = await syncRow({ table: 'users', action: 'create', data: { email: 'x@y.z', password_hash: 'secret123' } });
-  expect(res.body.data.data.password_hash).toMatch(/^\$2/);
+it('ignores role and password changes from n8n and refuses new users', async () => {
+  const before = await db.queryOne('SELECT role, password_hash FROM users WHERE id = 3');
+  const res = await syncRow({ table: 'users', action: 'update', id: '3', data: { role: 'SUPER_ADMIN', password_hash: 'hacked', is_active: 1 } });
+  expect(res.status).toBe(200);
+  expect(res.body.data.data).not.toHaveProperty('password_hash');
+  expect(await db.queryOne('SELECT role, password_hash FROM users WHERE id = 3')).toEqual(before);
+
+  const created = await syncRow({ table: 'users', action: 'create', data: { email: 'x@y.z', password_hash: 'secret123' } });
+  expect(created.status).toBe(400);
 });
 
-it('restores a row in n8n when SQLite refuses its deletion', async () => {
+it('restores a row in n8n when the database refuses its deletion', async () => {
   const res = await syncRow({ table: 'users', action: 'delete', id: '1' });
   expect(res.status).toBe(400);
-  expect(await flush()).toEqual([expect.objectContaining({ table: 'users', action: 'update', id: '1' })]);
+  expect(await sent()).toEqual([expect.objectContaining({ table: 'users', action: 'update', id: '1' })]);
 });
 
-it('rejects unknown tables and bad ids', async () => {
+it('rejects unknown or private tables and bad ids', async () => {
   expect((await syncRow({ table: 'nope', action: 'delete', id: '1' })).status).toBe(400);
+  expect((await syncRow({ table: 'password_resets', action: 'delete', id: '1' })).status).toBe(400);
   expect((await syncRow({ table: 'tasks', action: 'delete', id: 'abc' })).status).toBe(400);
 });
 
-it('rebuilds an identical database from the n8n rows', () => {
-  const snapshot = allRowEvents(db.db);
-  const tables = {};
-  for (const { table, id, data } of snapshot) (tables[table] ||= []).push({ ...data, row_id: id });
-  loadTables(db.db, tables);
-  expect(allRowEvents(db.db)).toEqual(snapshot);
+it('refuses the n8n secret in the query string', async () => {
+  const res = await request(app).post(`/api/n8n/flush?secret=${process.env.N8N_WEBHOOK_SECRET}`);
+  expect(res.status).toBe(401);
+});
+
+it('pushes every synced row on request', async () => {
+  const { queued, pending } = await db.pushAllRows();
+  const events = await sent();
+  expect(pending).toBe(0);
+  expect(events.length).toBe(queued);
+  expect(events.every((e) => Object.hasOwn(TABLES, e.table) && e.action === 'update')).toBe(true);
+  expect(events.filter((e) => e.table === 'users').every((e) => !('password_hash' in e.data))).toBe(true);
 });

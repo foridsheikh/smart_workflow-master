@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs';
+import { TABLES } from './syncTables.js';
 
 /*
- * Versioned schema migrations tracked via PRAGMA user_version.
+ * Versioned schema migrations tracked in the schema_migrations table.
  * Each migration runs once, in order, inside its own transaction.
  * Never edit a released migration — append a new one instead.
  */
@@ -20,8 +21,8 @@ const LEGACY_SEED_HASH = '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQOEg6Lruj3vjPG
 
 const migrations = [
   // 1 — base schema (CREATE IF NOT EXISTS keeps it safe for databases created before versioning)
-  (db) => {
-    db.exec(`
+  async (db) => {
+    await db.exec(`
       CREATE TABLE IF NOT EXISTS departments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
@@ -204,12 +205,12 @@ const migrations = [
   },
 
   // 2 — completion timestamp, extra indexes, one-current-assignment guarantee, legacy seed password repair
-  (db) => {
-    const taskColumns = db.exec('PRAGMA table_info(tasks)')[0].values.map((row) => row[1]);
+  async (db) => {
+    const taskColumns = await db.columns('tasks');
     if (!taskColumns.includes('completed_at')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN completed_at TEXT NULL');
+      await db.exec('ALTER TABLE tasks ADD COLUMN completed_at TEXT NULL');
     }
-    db.exec(`
+    await db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS uq_assignments_one_current
         ON task_assignments(task_id) WHERE is_current = 1;
       CREATE INDEX IF NOT EXISTS idx_work_logs_task ON work_logs(task_id);
@@ -217,18 +218,16 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_history_task ON task_history(task_id);
       CREATE INDEX IF NOT EXISTS idx_notifications_user_read ON notifications(user_id, is_read);
     `);
-    const stmt = db.prepare('UPDATE users SET password_hash = ? WHERE password_hash = ?');
-    stmt.run([bcrypt.hashSync('password123', 10), LEGACY_SEED_HASH]);
-    stmt.free();
+    await db.run('UPDATE users SET password_hash = ? WHERE password_hash = ?', [bcrypt.hashSync('password123', 10), LEGACY_SEED_HASH]);
   },
 
   // 3 — file uploads: task attachments and profile photos
-  (db) => {
-    const userColumns = db.exec('PRAGMA table_info(users)')[0].values.map((row) => row[1]);
+  async (db) => {
+    const userColumns = await db.columns('users');
     if (!userColumns.includes('avatar_file')) {
-      db.exec('ALTER TABLE users ADD COLUMN avatar_file TEXT NULL');
+      await db.exec('ALTER TABLE users ADD COLUMN avatar_file TEXT NULL');
     }
-    db.exec(`
+    await db.exec(`
       CREATE TABLE IF NOT EXISTS attachments (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         task_id INTEGER NOT NULL,
@@ -246,12 +245,12 @@ const migrations = [
   },
 
   // 4 — global e-mail configuration, transactional outbox, password-reset tokens, session revocation
-  (db) => {
-    const userColumns = db.exec('PRAGMA table_info(users)')[0].values.map((row) => row[1]);
+  async (db) => {
+    const userColumns = await db.columns('users');
     if (!userColumns.includes('password_changed_at')) {
-      db.exec('ALTER TABLE users ADD COLUMN password_changed_at TEXT NULL');
+      await db.exec('ALTER TABLE users ADD COLUMN password_changed_at TEXT NULL');
     }
-    db.exec(`
+    await db.exec(`
       CREATE TABLE IF NOT EXISTS email_settings (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         enabled INTEGER NOT NULL DEFAULT 0,
@@ -305,28 +304,28 @@ const migrations = [
   },
 
   // 5 — scheduled auto-assignment for tasks
-  (db) => {
-    const taskColumns = db.exec('PRAGMA table_info(tasks)')[0].values.map((row) => row[1]);
+  async (db) => {
+    const taskColumns = await db.columns('tasks');
     if (!taskColumns.includes('auto_assign_at')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_at TEXT NULL');
+      await db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_at TEXT NULL');
     }
-    db.exec(`
+    await db.exec(`
       CREATE INDEX IF NOT EXISTS idx_tasks_auto_assign
         ON tasks(status, auto_assign_at) WHERE status = 'PENDING';
     `);
   },
 
   // 6 — employee rankings (client points & task points)
-  (db) => {
-    const projectColumns = db.exec('PRAGMA table_info(projects)')[0].values.map((row) => row[1]);
+  async (db) => {
+    const projectColumns = await db.columns('projects');
     if (!projectColumns.includes('client_name')) {
-      db.exec('ALTER TABLE projects ADD COLUMN client_name TEXT NULL');
+      await db.exec('ALTER TABLE projects ADD COLUMN client_name TEXT NULL');
     }
 
-    const taskColumns = db.exec('PRAGMA table_info(tasks)')[0].values.map((row) => row[1]);
+    const taskColumns = await db.columns('tasks');
     if (!taskColumns.includes('points')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN points INTEGER NOT NULL DEFAULT 0');
-      db.exec(`
+      await db.exec('ALTER TABLE tasks ADD COLUMN points INTEGER NOT NULL DEFAULT 0');
+      await db.exec(`
         UPDATE tasks
         SET points = CASE priority
           WHEN 'CRITICAL' THEN 50
@@ -338,7 +337,7 @@ const migrations = [
       `);
     }
 
-    db.exec(`
+    await db.exec(`
       CREATE TABLE IF NOT EXISTS employee_points (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         employee_id INTEGER NOT NULL,
@@ -361,7 +360,7 @@ const migrations = [
     `);
 
     // Backfill task completion points for any tasks already completed in an existing database.
-    db.exec(`
+    await db.exec(`
       INSERT INTO employee_points (employee_id, project_id, task_id, client_name, points, source, reason, awarded_at)
       SELECT ta.employee_id, t.project_id, t.id, p.client_name, t.points, 'TASK_COMPLETION',
              'Completed task: ' || t.title, COALESCE(t.completed_at, t.updated_at, DATETIME('now'))
@@ -377,15 +376,15 @@ const migrations = [
   },
 
   // 7 — remove payroll / salary payment tables and employee payroll columns
-  (db) => {
-    db.exec(`
+  async (db) => {
+    await db.exec(`
       DROP TABLE IF EXISTS salary_payments;
       DROP TABLE IF EXISTS payroll_settings;
       DELETE FROM notifications WHERE type = 'SALARY_RECEIPT';
       DELETE FROM email_outbox WHERE event_type = 'SALARY_RECEIPT';
     `);
 
-    const empColumns = db.exec('PRAGMA table_info(employees)')[0].values.map((row) => row[1]);
+    const empColumns = await db.columns('employees');
     const payrollCols = [
       'monthly_salary',
       'pay_day',
@@ -397,24 +396,24 @@ const migrations = [
     ];
     for (const col of payrollCols) {
       if (empColumns.includes(col)) {
-        db.exec(`ALTER TABLE employees DROP COLUMN ${col}`);
+        await db.exec(`ALTER TABLE employees DROP COLUMN ${col}`);
       }
     }
   },
 
   // 8 — deferred auto-assign retry/backfire tracking for n8n-driven allocation
-  (db) => {
-    const taskColumns = db.exec('PRAGMA table_info(tasks)')[0].values.map((row) => row[1]);
+  async (db) => {
+    const taskColumns = await db.columns('tasks');
     if (!taskColumns.includes('auto_assign_attempts')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_attempts INTEGER NOT NULL DEFAULT 0');
+      await db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_attempts INTEGER NOT NULL DEFAULT 0');
     }
     if (!taskColumns.includes('auto_assign_paused')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_paused INTEGER NOT NULL DEFAULT 0');
+      await db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_paused INTEGER NOT NULL DEFAULT 0');
     }
     if (!taskColumns.includes('auto_assign_last_reason')) {
-      db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_last_reason TEXT NULL');
+      await db.exec('ALTER TABLE tasks ADD COLUMN auto_assign_last_reason TEXT NULL');
     }
-    db.exec(`
+    await db.exec(`
       CREATE INDEX IF NOT EXISTS idx_tasks_auto_assign_due
         ON tasks(status, auto_assign_paused, auto_assign_at)
         WHERE status = 'PENDING' AND auto_assign_paused = 0 AND auto_assign_at IS NOT NULL;
@@ -422,19 +421,82 @@ const migrations = [
   }
 ];
 
-export const SCHEMA_VERSION = migrations.length;
 
-export const runMigrations = (db) => {
-  const current = db.exec('PRAGMA user_version')[0].values[0][0];
-  for (let version = current + 1; version <= migrations.length; version++) {
-    db.exec('BEGIN');
-    try {
-      migrations[version - 1](db);
-      db.exec(`PRAGMA user_version = ${version}`);
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw new Error(`Database migration ${version} failed: ${err.message}`);
+// 9 — transactional outbox for the n8n mirror: triggers record every changed row
+//     in the same transaction as the change, so no event can be lost.
+migrations.push(async (db) => {
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS sync_outbox (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tbl TEXT NOT NULL,
+      op TEXT NOT NULL CHECK (op IN ('create', 'update', 'delete')),
+      row_key TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      next_attempt_at TEXT NULL,
+      created_at TEXT NOT NULL DEFAULT (DATETIME('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_sync_outbox_due ON sync_outbox(next_attempt_at, id);
+  `);
+  await installSyncTriggers(db);
+});
+
+/** (Re)creates the outbox triggers. Call it again from any migration that adds a synced table. */
+export const installSyncTriggers = async (db) => {
+  const statements = [];
+  for (const [table, pk] of Object.entries(TABLES)) {
+    for (const [event, op, ref] of [['INSERT', 'create', 'NEW'], ['UPDATE', 'update', 'NEW'], ['DELETE', 'delete', 'OLD']]) {
+      statements.push(`DROP TRIGGER IF EXISTS sync_${table}_${op};`);
+      statements.push(`CREATE TRIGGER sync_${table}_${op} AFTER ${event} ON ${table}
+        BEGIN
+          INSERT INTO sync_outbox (tbl, op, row_key)
+          VALUES ('${table}', '${op}', json_array(${pk.map((c) => `${ref}.${c}`).join(', ')}));
+        END;`);
     }
   }
+  await db.exec(statements.join('\n'));
+};
+
+export const SCHEMA_VERSION = migrations.length;
+
+/** Adapts a libSQL transaction to the small API the migrations use. */
+const migrationApi = (tx) => ({
+  exec: (sql) => tx.executeMultiple(sql),
+  run: (sql, args = []) => tx.execute({ sql, args }),
+  columns: async (table) => (await tx.execute(`PRAGMA table_info(${table})`)).rows.map((r) => r.name)
+});
+
+/**
+ * Current schema version. Stored in `schema_migrations` because hosted libSQL
+ * may not persist PRAGMA user_version; older local files still carry the pragma.
+ */
+export const readSchemaVersion = async (client) => {
+  const tables = await client.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'");
+  if (tables.rows.length) {
+    const row = (await client.execute('SELECT version FROM schema_migrations LIMIT 1')).rows[0];
+    if (row) return Number(row.version);
+  }
+  return Number((await client.execute('PRAGMA user_version')).rows[0]?.[0] ?? 0);
+};
+
+/** Applies pending migrations, each in its own write transaction. Returns { from, to }. */
+export const runMigrations = async (client) => {
+  const from = await readSchemaVersion(client);
+  await client.execute('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER NOT NULL)');
+  if (!(await client.execute('SELECT 1 FROM schema_migrations')).rows.length) {
+    await client.execute({ sql: 'INSERT INTO schema_migrations (version) VALUES (?)', args: [from] });
+  }
+  for (let version = from + 1; version <= migrations.length; version++) {
+    const tx = await client.transaction('write');
+    try {
+      await migrations[version - 1](migrationApi(tx));
+      await tx.execute({ sql: 'UPDATE schema_migrations SET version = ?', args: [version] });
+      await tx.commit();
+    } catch (err) {
+      await tx.rollback().catch(() => {});
+      throw new Error(`Database migration ${version} failed: ${err.message}`);
+    } finally {
+      tx.close();
+    }
+  }
+  return { from, to: migrations.length };
 };

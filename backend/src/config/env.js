@@ -11,16 +11,23 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const IS_VERCEL = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_key_for_dev_32chars';
+// No hard-coded fallback: a missing or short secret stops the server (tests set their own).
+const JWT_SECRET = process.env.JWT_SECRET || '';
 export const configErrors = [];
-if (NODE_ENV === 'production' && (!process.env.JWT_SECRET || JWT_SECRET.length < 32)) {
-  const msg = 'JWT_SECRET must be set to at least 32 characters in production.';
+const requireSecret = (name, value) => {
+  if (value && value.length >= 32) return;
+  const msg = `${name} must be set to at least 32 characters (backend/.env).`;
   if (IS_VERCEL) {
     configErrors.push(msg);
     console.error(`[Config Error] ${msg}`);
   } else {
     throw new Error(msg);
   }
+};
+requireSecret('JWT_SECRET', JWT_SECRET);
+// Serverless instances share nothing on disk, so a hosted database is required there.
+if (IS_VERCEL && !process.env.TURSO_DATABASE_URL) {
+  configErrors.push('TURSO_DATABASE_URL must be set on Vercel.');
 }
 
 export const env = {
@@ -29,6 +36,9 @@ export const env = {
   IS_VERCEL,
   // Use ':memory:' for an ephemeral database (the test suite does this).
   DB_FILE: process.env.DB_FILE || 'smart_workflow.db',
+  // Hosted libSQL (Turso). When set it is the only database; tests never use it.
+  TURSO_DATABASE_URL: NODE_ENV === 'test' ? '' : process.env.TURSO_DATABASE_URL || '',
+  TURSO_AUTH_TOKEN: NODE_ENV === 'test' ? '' : process.env.TURSO_AUTH_TOKEN || '',
   JWT_SECRET,
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '24h',
   BCRYPT_ROUNDS: Number(process.env.BCRYPT_ROUNDS) || 10,
@@ -45,7 +55,8 @@ export const env = {
   EMAIL_WORKER: process.env.EMAIL_WORKER !== 'off' && NODE_ENV !== 'test' && !IS_VERCEL,
   PASSWORD_RESET_TTL_MINUTES: Number(process.env.PASSWORD_RESET_TTL_MINUTES) || 30,
   // n8n external scheduler integration & deferred auto-assign policy
-  N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET || (NODE_ENV === 'production' ? '' : 'smart_workflow_n8n_secret'),
+  // Empty = every n8n endpoint refuses secret-based calls (admins can still use their JWT).
+  N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET || '',
   N8N_DB_URL: process.env.N8N_DB_URL || '',
   // Row sync webhook. Falls back to the old N8N_DB_URL host so existing setups need no new variable.
   N8N_ROW_SYNC_URL:
@@ -53,7 +64,6 @@ export const env = {
     (NODE_ENV !== 'test' && /\/sw-db\/state\/?$/.test(process.env.N8N_DB_URL || '')
       ? process.env.N8N_DB_URL.replace(/\/state\/?$/, '/row')
       : ''),
-  N8N_REFRESH_SECONDS: Number(process.env.N8N_REFRESH_SECONDS) || 15,
   AUTO_ASSIGN_DEFAULT_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES) || 2,
   AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES) || 5,
   AUTO_ASSIGN_MAX_BACKFIRES: Number(process.env.AUTO_ASSIGN_MAX_BACKFIRES) || 2,

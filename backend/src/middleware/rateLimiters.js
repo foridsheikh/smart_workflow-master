@@ -20,7 +20,7 @@ export const apiRateLimiter = isTest
   : rateLimit({
       windowMs: 60 * 1000,
       limit: 600,
-      // n8n replays one request per changed row.
+      // n8n replays one request per row edited inside n8n.
       skip: (req) => req.path === '/n8n/sync-row',
       standardHeaders: true,
       legacyHeaders: false,

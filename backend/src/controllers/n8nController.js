@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { syncRowFromN8n } from '../config/db.js';
+import { flushSync as flushOutbox, syncRowFromN8n } from '../config/db.js';
 import { env } from '../config/env.js';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware.js';
 import * as taskRepository from '../repositories/taskRepository.js';
@@ -17,11 +17,12 @@ const secretsMatch = (provided, expected) => {
 };
 
 /**
- * Allows either an external n8n workflow carrying `x-n8n-secret` (or `?secret=`)
+ * Allows either an external n8n workflow carrying the `x-n8n-secret` header
+ * (never a query string, which would end up in access logs)
  * OR an authenticated Admin/Super Admin JWT.
  */
 export const authenticateN8nOrAdmin = (req, res, next) => {
-  const providedSecret = req.headers['x-n8n-secret'] || req.query.secret;
+  const providedSecret = req.headers['x-n8n-secret'];
   if (providedSecret) {
     if (!env.N8N_WEBHOOK_SECRET) {
       return next(unauthorized('n8n webhook secret is not configured on the server.'));
@@ -134,4 +135,9 @@ export const syncRow = asyncHandler(async (req, res) => {
   }
   const result = await syncRowFromN8n({ table, action, id, data: data || {} });
   res.status(200).json({ success: true, data: result });
+});
+
+/** Sends pending outbox rows to n8n now. */
+export const flushSync = asyncHandler(async (req, res) => {
+  res.status(200).json({ success: true, data: await flushOutbox() });
 });

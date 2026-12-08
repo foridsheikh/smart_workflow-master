@@ -99,14 +99,6 @@
               "type": "string"
             },
             {
-              "name": "password_hash",
-              "type": "string"
-            },
-            {
-              "name": "role",
-              "type": "string"
-            },
-            {
               "name": "approval_status",
               "type": "string"
             },
@@ -930,220 +922,11 @@
     },
     {
       "id": "sw-19",
-      "name": "Create sw_email_settings",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        3740,
-        -240
-      ],
-      "parameters": {
-        "resource": "table",
-        "operation": "create",
-        "tableName": "sw_email_settings",
-        "columns": {
-          "column": [
-            {
-              "name": "row_id",
-              "type": "string"
-            },
-            {
-              "name": "enabled",
-              "type": "number"
-            },
-            {
-              "name": "transport",
-              "type": "string"
-            },
-            {
-              "name": "smtp_host",
-              "type": "string"
-            },
-            {
-              "name": "smtp_port",
-              "type": "number"
-            },
-            {
-              "name": "smtp_secure",
-              "type": "number"
-            },
-            {
-              "name": "smtp_user",
-              "type": "string"
-            },
-            {
-              "name": "smtp_password_enc",
-              "type": "string"
-            },
-            {
-              "name": "from_name",
-              "type": "string"
-            },
-            {
-              "name": "from_email",
-              "type": "string"
-            },
-            {
-              "name": "reply_to",
-              "type": "string"
-            },
-            {
-              "name": "app_url",
-              "type": "string"
-            },
-            {
-              "name": "disabled_events",
-              "type": "string"
-            },
-            {
-              "name": "updated_by",
-              "type": "number"
-            },
-            {
-              "name": "updated_at",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {
-          "createIfNotExists": true
-        }
-      },
-      "executeOnce": true
-    },
-    {
-      "id": "sw-20",
-      "name": "Create sw_email_outbox",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        3960,
-        -240
-      ],
-      "parameters": {
-        "resource": "table",
-        "operation": "create",
-        "tableName": "sw_email_outbox",
-        "columns": {
-          "column": [
-            {
-              "name": "row_id",
-              "type": "string"
-            },
-            {
-              "name": "user_id",
-              "type": "number"
-            },
-            {
-              "name": "to_email",
-              "type": "string"
-            },
-            {
-              "name": "subject",
-              "type": "string"
-            },
-            {
-              "name": "text_body",
-              "type": "string"
-            },
-            {
-              "name": "html_body",
-              "type": "string"
-            },
-            {
-              "name": "event_type",
-              "type": "string"
-            },
-            {
-              "name": "status",
-              "type": "string"
-            },
-            {
-              "name": "attempts",
-              "type": "number"
-            },
-            {
-              "name": "last_error",
-              "type": "string"
-            },
-            {
-              "name": "transport",
-              "type": "string"
-            },
-            {
-              "name": "next_attempt_at",
-              "type": "string"
-            },
-            {
-              "name": "created_at",
-              "type": "string"
-            },
-            {
-              "name": "sent_at",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {
-          "createIfNotExists": true
-        }
-      },
-      "executeOnce": true
-    },
-    {
-      "id": "sw-21",
-      "name": "Create sw_password_resets",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        4180,
-        -240
-      ],
-      "parameters": {
-        "resource": "table",
-        "operation": "create",
-        "tableName": "sw_password_resets",
-        "columns": {
-          "column": [
-            {
-              "name": "row_id",
-              "type": "string"
-            },
-            {
-              "name": "user_id",
-              "type": "number"
-            },
-            {
-              "name": "token_hash",
-              "type": "string"
-            },
-            {
-              "name": "expires_at",
-              "type": "string"
-            },
-            {
-              "name": "used_at",
-              "type": "string"
-            },
-            {
-              "name": "created_at",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {
-          "createIfNotExists": true
-        }
-      },
-      "executeOnce": true
-    },
-    {
-      "id": "sw-22",
       "name": "Create sw_sync_ledger",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        4400,
+        3740,
         -240
       ],
       "parameters": {
@@ -1173,7 +956,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-23",
+      "id": "sw-20",
       "name": "Note: Row in",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -1182,14 +965,14 @@
         0
       ],
       "parameters": {
-        "content": "### Backend → n8n\n`POST /webhook/sw-db/row` `{ table, action, id, data }`",
+        "content": "### Backend → n8n\n`POST /webhook/sw-db/row` `{ events: [{ table, action, id, data }] }` from the backend outbox. Answers after all writes, so a failure is retried by the backend.",
         "width": 900,
         "height": 120,
         "color": 5
       }
     },
     {
-      "id": "sw-24",
+      "id": "sw-21",
       "name": "Webhook: POST row",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
@@ -1201,7 +984,8 @@
         "authentication": "headerAuth",
         "httpMethod": "POST",
         "path": "sw-db/row",
-        "responseMode": "responseNode",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
         "options": {}
       },
       "webhookId": "swdb-post-row",
@@ -1213,47 +997,26 @@
       }
     },
     {
-      "id": "sw-25",
-      "name": "Valid event?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "sw-22",
+      "name": "Split events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         220,
         1400
       ],
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "Valid event?",
-              "leftValue": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\",\"email_settings\",\"email_outbox\",\"password_resets\"].includes($json.body?.table) && Boolean($json.body.id) && (['delete'].includes($json.body.action) || Boolean($json.body.data)) }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
+        "jsCode": "const TABLES = [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\"];\nconst body = $input.first().json.body || {};\nconst events = Array.isArray(body.events) ? body.events : [body];\nconst bad = events.find((e) => !TABLES.includes(e?.table) || !e.id || !['create', 'update', 'delete'].includes(e.action) || (e.action !== 'delete' && !e.data));\nif (bad) throw new Error('Expected { events: [{ table, action, id, data }] }, got ' + JSON.stringify(bad).slice(0, 200));\nreturn events.map((json) => ({ json, pairedItem: 0 }));"
       }
     },
     {
-      "id": "sw-26",
+      "id": "sw-23",
       "name": "Is delete?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
         440,
-        1300
+        1400
       ],
       "parameters": {
         "conditions": {
@@ -1266,7 +1029,7 @@
           "conditions": [
             {
               "id": "Is delete?",
-              "leftValue": "={{ $json.body.action === \"delete\" }}",
+              "leftValue": "={{ $json.action === \"delete\" }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -1281,7 +1044,7 @@
       }
     },
     {
-      "id": "sw-27",
+      "id": "sw-24",
       "name": "Delete: by table",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -1291,12 +1054,12 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 19,
-        "output": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\",\"email_settings\",\"email_outbox\",\"password_resets\"].indexOf($json.body.table) }}"
+        "numberOutputs": 16,
+        "output": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\"].indexOf($json.table) }}"
       }
     },
     {
-      "id": "sw-28",
+      "id": "sw-25",
       "name": "Upsert: by table",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -1306,46 +1069,12 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 19,
-        "output": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\",\"email_settings\",\"email_outbox\",\"password_resets\"].indexOf($json.body.table) }}"
+        "numberOutputs": 16,
+        "output": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\"].indexOf($json.table) }}"
       }
     },
     {
-      "id": "sw-29",
-      "name": "Respond 200 (Row)",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [
-        1320,
-        1400
-      ],
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { success: true } }}",
-        "options": {
-          "responseCode": 200
-        }
-      }
-    },
-    {
-      "id": "sw-30",
-      "name": "Respond 400",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [
-        440,
-        1600
-      ],
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ { success: false, message: 'Expected { table, action, id, data }' } }}",
-        "options": {
-          "responseCode": 400
-        }
-      }
-    },
-    {
-      "id": "sw-31",
+      "id": "sw-26",
       "name": "Ledger: forget",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1367,22 +1096,21 @@
             {
               "keyName": "tbl",
               "condition": "eq",
-              "keyValue": "={{ $('Webhook: POST row').first().json.body.table }}"
+              "keyValue": "={{ $('Split events').item.json.table }}"
             },
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "options": {}
       },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      "alwaysOutputData": true
     },
     {
-      "id": "sw-32",
+      "id": "sw-27",
       "name": "Ledger: remember",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1404,21 +1132,21 @@
             {
               "keyName": "tbl",
               "condition": "eq",
-              "keyValue": "={{ $('Webhook: POST row').first().json.body.table }}"
+              "keyValue": "={{ $('Split events').item.json.table }}"
             },
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "tbl": "={{ $('Webhook: POST row').first().json.body.table }}",
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "hash": "={{ JSON.stringify(({\"departments\":[\"row_id\",\"name\",\"description\",\"is_active\",\"created_at\",\"updated_at\"],\"users\":[\"row_id\",\"email\",\"password_hash\",\"role\",\"approval_status\",\"is_active\",\"rejection_reason\",\"approved_by\",\"approved_at\",\"created_at\",\"updated_at\",\"avatar_file\",\"password_changed_at\"],\"employees\":[\"row_id\",\"user_id\",\"employee_code\",\"full_name\",\"category\",\"department_id\",\"job_position\",\"phone_number\",\"daily_capacity_hours\",\"is_active\",\"created_at\",\"updated_at\"],\"skills\":[\"row_id\",\"name\",\"category\",\"description\",\"created_at\"],\"employee_skills\":[\"row_id\",\"employee_id\",\"skill_id\",\"proficiency_level\",\"numeric_score\",\"created_at\",\"updated_at\"],\"projects\":[\"row_id\",\"name\",\"description\",\"department_id\",\"start_date\",\"end_date\",\"requires_membership\",\"is_archived\",\"created_by\",\"created_at\",\"updated_at\",\"client_name\"],\"project_members\":[\"row_id\",\"project_id\",\"employee_id\",\"joined_at\"],\"tasks\":[\"row_id\",\"title\",\"description\",\"project_id\",\"priority\",\"estimated_hours\",\"deadline\",\"status\",\"created_by\",\"created_at\",\"updated_at\",\"completed_at\",\"auto_assign_at\",\"points\",\"auto_assign_attempts\",\"auto_assign_paused\",\"auto_assign_last_reason\"],\"task_skills\":[\"row_id\",\"task_id\",\"skill_id\",\"min_proficiency_level\",\"min_numeric_score\"],\"task_assignments\":[\"row_id\",\"task_id\",\"employee_id\",\"assigned_by\",\"assigned_at\",\"is_current\",\"unassigned_at\",\"reassignment_reason\"],\"work_logs\":[\"row_id\",\"task_id\",\"employee_id\",\"work_date\",\"hours_worked\",\"description\",\"created_at\"],\"task_history\":[\"row_id\",\"task_id\",\"actor_id\",\"action\",\"details\",\"created_at\"],\"comments\":[\"row_id\",\"task_id\",\"user_id\",\"content\",\"created_at\"],\"attachments\":[\"row_id\",\"task_id\",\"uploaded_by\",\"original_name\",\"stored_name\",\"mime_type\",\"size_bytes\",\"created_at\"],\"notifications\":[\"row_id\",\"user_id\",\"title\",\"message\",\"type\",\"is_read\",\"created_at\"],\"employee_points\":[\"row_id\",\"employee_id\",\"project_id\",\"task_id\",\"client_name\",\"points\",\"source\",\"reason\",\"awarded_by\",\"awarded_at\",\"created_at\"],\"email_settings\":[\"row_id\",\"enabled\",\"transport\",\"smtp_host\",\"smtp_port\",\"smtp_secure\",\"smtp_user\",\"smtp_password_enc\",\"from_name\",\"from_email\",\"reply_to\",\"app_url\",\"disabled_events\",\"updated_by\",\"updated_at\"],\"email_outbox\":[\"row_id\",\"user_id\",\"to_email\",\"subject\",\"text_body\",\"html_body\",\"event_type\",\"status\",\"attempts\",\"last_error\",\"transport\",\"next_attempt_at\",\"created_at\",\"sent_at\"],\"password_resets\":[\"row_id\",\"user_id\",\"token_hash\",\"expires_at\",\"used_at\",\"created_at\"]})[$('Webhook: POST row').first().json.body.table].map((k) => $json[k] === null || $json[k] === undefined ? '' : String($json[k]))) }}"
+            "tbl": "={{ $('Split events').item.json.table }}",
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "hash": "={{ JSON.stringify(({\"departments\":[\"row_id\",\"name\",\"description\",\"is_active\",\"created_at\",\"updated_at\"],\"users\":[\"row_id\",\"email\",\"approval_status\",\"is_active\",\"rejection_reason\",\"approved_by\",\"approved_at\",\"created_at\",\"updated_at\",\"avatar_file\",\"password_changed_at\"],\"employees\":[\"row_id\",\"user_id\",\"employee_code\",\"full_name\",\"category\",\"department_id\",\"job_position\",\"phone_number\",\"daily_capacity_hours\",\"is_active\",\"created_at\",\"updated_at\"],\"skills\":[\"row_id\",\"name\",\"category\",\"description\",\"created_at\"],\"employee_skills\":[\"row_id\",\"employee_id\",\"skill_id\",\"proficiency_level\",\"numeric_score\",\"created_at\",\"updated_at\"],\"projects\":[\"row_id\",\"name\",\"description\",\"department_id\",\"start_date\",\"end_date\",\"requires_membership\",\"is_archived\",\"created_by\",\"created_at\",\"updated_at\",\"client_name\"],\"project_members\":[\"row_id\",\"project_id\",\"employee_id\",\"joined_at\"],\"tasks\":[\"row_id\",\"title\",\"description\",\"project_id\",\"priority\",\"estimated_hours\",\"deadline\",\"status\",\"created_by\",\"created_at\",\"updated_at\",\"completed_at\",\"auto_assign_at\",\"points\",\"auto_assign_attempts\",\"auto_assign_paused\",\"auto_assign_last_reason\"],\"task_skills\":[\"row_id\",\"task_id\",\"skill_id\",\"min_proficiency_level\",\"min_numeric_score\"],\"task_assignments\":[\"row_id\",\"task_id\",\"employee_id\",\"assigned_by\",\"assigned_at\",\"is_current\",\"unassigned_at\",\"reassignment_reason\"],\"work_logs\":[\"row_id\",\"task_id\",\"employee_id\",\"work_date\",\"hours_worked\",\"description\",\"created_at\"],\"task_history\":[\"row_id\",\"task_id\",\"actor_id\",\"action\",\"details\",\"created_at\"],\"comments\":[\"row_id\",\"task_id\",\"user_id\",\"content\",\"created_at\"],\"attachments\":[\"row_id\",\"task_id\",\"uploaded_by\",\"original_name\",\"stored_name\",\"mime_type\",\"size_bytes\",\"created_at\"],\"notifications\":[\"row_id\",\"user_id\",\"title\",\"message\",\"type\",\"is_read\",\"created_at\"],\"employee_points\":[\"row_id\",\"employee_id\",\"project_id\",\"task_id\",\"client_name\",\"points\",\"source\",\"reason\",\"awarded_by\",\"awarded_at\",\"created_at\"]})[$('Split events').item.json.table].map((k) => $json[k] === null || $json[k] === undefined ? '' : String($json[k]))) }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -1459,7 +1187,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-33",
+      "id": "sw-28",
       "name": "Delete sw_departments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1481,7 +1209,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -1490,7 +1218,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-34",
+      "id": "sw-29",
       "name": "Upsert sw_departments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1512,19 +1240,19 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "name": "={{ $('Webhook: POST row').first().json.body.data.name }}",
-            "description": "={{ $('Webhook: POST row').first().json.body.data.description }}",
-            "is_active": "={{ $('Webhook: POST row').first().json.body.data.is_active }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "name": "={{ $('Split events').item.json.data.name }}",
+            "description": "={{ $('Split events').item.json.data.description }}",
+            "is_active": "={{ $('Split events').item.json.data.is_active }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}",
+            "updated_at": "={{ $('Split events').item.json.data.updated_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -1595,7 +1323,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-35",
+      "id": "sw-30",
       "name": "Delete sw_users",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1617,7 +1345,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -1626,7 +1354,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-36",
+      "id": "sw-31",
       "name": "Upsert sw_users",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1648,26 +1376,24 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "email": "={{ $('Webhook: POST row').first().json.body.data.email }}",
-            "password_hash": "={{ $('Webhook: POST row').first().json.body.data.password_hash }}",
-            "role": "={{ $('Webhook: POST row').first().json.body.data.role }}",
-            "approval_status": "={{ $('Webhook: POST row').first().json.body.data.approval_status }}",
-            "is_active": "={{ $('Webhook: POST row').first().json.body.data.is_active }}",
-            "rejection_reason": "={{ $('Webhook: POST row').first().json.body.data.rejection_reason }}",
-            "approved_by": "={{ $('Webhook: POST row').first().json.body.data.approved_by }}",
-            "approved_at": "={{ $('Webhook: POST row').first().json.body.data.approved_at }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}",
-            "avatar_file": "={{ $('Webhook: POST row').first().json.body.data.avatar_file }}",
-            "password_changed_at": "={{ $('Webhook: POST row').first().json.body.data.password_changed_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "email": "={{ $('Split events').item.json.data.email }}",
+            "approval_status": "={{ $('Split events').item.json.data.approval_status }}",
+            "is_active": "={{ $('Split events').item.json.data.is_active }}",
+            "rejection_reason": "={{ $('Split events').item.json.data.rejection_reason }}",
+            "approved_by": "={{ $('Split events').item.json.data.approved_by }}",
+            "approved_at": "={{ $('Split events').item.json.data.approved_at }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}",
+            "updated_at": "={{ $('Split events').item.json.data.updated_at }}",
+            "avatar_file": "={{ $('Split events').item.json.data.avatar_file }}",
+            "password_changed_at": "={{ $('Split events').item.json.data.password_changed_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -1684,26 +1410,6 @@
             {
               "id": "email",
               "displayName": "email",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "password_hash",
-              "displayName": "password_hash",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "role",
-              "displayName": "role",
               "type": "string",
               "required": false,
               "defaultMatch": false,
@@ -1808,7 +1514,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-37",
+      "id": "sw-32",
       "name": "Delete sw_employees",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1830,7 +1536,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -1839,7 +1545,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-38",
+      "id": "sw-33",
       "name": "Upsert sw_employees",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -1861,25 +1567,25 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "user_id": "={{ $('Webhook: POST row').first().json.body.data.user_id }}",
-            "employee_code": "={{ $('Webhook: POST row').first().json.body.data.employee_code }}",
-            "full_name": "={{ $('Webhook: POST row').first().json.body.data.full_name }}",
-            "category": "={{ $('Webhook: POST row').first().json.body.data.category }}",
-            "department_id": "={{ $('Webhook: POST row').first().json.body.data.department_id }}",
-            "job_position": "={{ $('Webhook: POST row').first().json.body.data.job_position }}",
-            "phone_number": "={{ $('Webhook: POST row').first().json.body.data.phone_number }}",
-            "daily_capacity_hours": "={{ $('Webhook: POST row').first().json.body.data.daily_capacity_hours }}",
-            "is_active": "={{ $('Webhook: POST row').first().json.body.data.is_active }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "user_id": "={{ $('Split events').item.json.data.user_id }}",
+            "employee_code": "={{ $('Split events').item.json.data.employee_code }}",
+            "full_name": "={{ $('Split events').item.json.data.full_name }}",
+            "category": "={{ $('Split events').item.json.data.category }}",
+            "department_id": "={{ $('Split events').item.json.data.department_id }}",
+            "job_position": "={{ $('Split events').item.json.data.job_position }}",
+            "phone_number": "={{ $('Split events').item.json.data.phone_number }}",
+            "daily_capacity_hours": "={{ $('Split events').item.json.data.daily_capacity_hours }}",
+            "is_active": "={{ $('Split events').item.json.data.is_active }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}",
+            "updated_at": "={{ $('Split events').item.json.data.updated_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2010,7 +1716,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-39",
+      "id": "sw-34",
       "name": "Delete sw_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2032,7 +1738,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -2041,7 +1747,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-40",
+      "id": "sw-35",
       "name": "Upsert sw_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2063,18 +1769,18 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "name": "={{ $('Webhook: POST row').first().json.body.data.name }}",
-            "category": "={{ $('Webhook: POST row').first().json.body.data.category }}",
-            "description": "={{ $('Webhook: POST row').first().json.body.data.description }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "name": "={{ $('Split events').item.json.data.name }}",
+            "category": "={{ $('Split events').item.json.data.category }}",
+            "description": "={{ $('Split events').item.json.data.description }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2135,7 +1841,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-41",
+      "id": "sw-36",
       "name": "Delete sw_employee_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2157,7 +1863,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -2166,7 +1872,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-42",
+      "id": "sw-37",
       "name": "Upsert sw_employee_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2188,20 +1894,20 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "employee_id": "={{ $('Webhook: POST row').first().json.body.data.employee_id }}",
-            "skill_id": "={{ $('Webhook: POST row').first().json.body.data.skill_id }}",
-            "proficiency_level": "={{ $('Webhook: POST row').first().json.body.data.proficiency_level }}",
-            "numeric_score": "={{ $('Webhook: POST row').first().json.body.data.numeric_score }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "employee_id": "={{ $('Split events').item.json.data.employee_id }}",
+            "skill_id": "={{ $('Split events').item.json.data.skill_id }}",
+            "proficiency_level": "={{ $('Split events').item.json.data.proficiency_level }}",
+            "numeric_score": "={{ $('Split events').item.json.data.numeric_score }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}",
+            "updated_at": "={{ $('Split events').item.json.data.updated_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2282,7 +1988,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-43",
+      "id": "sw-38",
       "name": "Delete sw_projects",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2304,7 +2010,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -2313,7 +2019,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-44",
+      "id": "sw-39",
       "name": "Upsert sw_projects",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2335,25 +2041,25 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "name": "={{ $('Webhook: POST row').first().json.body.data.name }}",
-            "description": "={{ $('Webhook: POST row').first().json.body.data.description }}",
-            "department_id": "={{ $('Webhook: POST row').first().json.body.data.department_id }}",
-            "start_date": "={{ $('Webhook: POST row').first().json.body.data.start_date }}",
-            "end_date": "={{ $('Webhook: POST row').first().json.body.data.end_date }}",
-            "requires_membership": "={{ $('Webhook: POST row').first().json.body.data.requires_membership }}",
-            "is_archived": "={{ $('Webhook: POST row').first().json.body.data.is_archived }}",
-            "created_by": "={{ $('Webhook: POST row').first().json.body.data.created_by }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}",
-            "client_name": "={{ $('Webhook: POST row').first().json.body.data.client_name }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "name": "={{ $('Split events').item.json.data.name }}",
+            "description": "={{ $('Split events').item.json.data.description }}",
+            "department_id": "={{ $('Split events').item.json.data.department_id }}",
+            "start_date": "={{ $('Split events').item.json.data.start_date }}",
+            "end_date": "={{ $('Split events').item.json.data.end_date }}",
+            "requires_membership": "={{ $('Split events').item.json.data.requires_membership }}",
+            "is_archived": "={{ $('Split events').item.json.data.is_archived }}",
+            "created_by": "={{ $('Split events').item.json.data.created_by }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}",
+            "updated_at": "={{ $('Split events').item.json.data.updated_at }}",
+            "client_name": "={{ $('Split events').item.json.data.client_name }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2484,7 +2190,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-45",
+      "id": "sw-40",
       "name": "Delete sw_project_members",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2506,7 +2212,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -2515,7 +2221,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-46",
+      "id": "sw-41",
       "name": "Upsert sw_project_members",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2537,17 +2243,17 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "project_id": "={{ $('Webhook: POST row').first().json.body.data.project_id }}",
-            "employee_id": "={{ $('Webhook: POST row').first().json.body.data.employee_id }}",
-            "joined_at": "={{ $('Webhook: POST row').first().json.body.data.joined_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "project_id": "={{ $('Split events').item.json.data.project_id }}",
+            "employee_id": "={{ $('Split events').item.json.data.employee_id }}",
+            "joined_at": "={{ $('Split events').item.json.data.joined_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2598,7 +2304,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-47",
+      "id": "sw-42",
       "name": "Delete sw_tasks",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2620,7 +2326,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -2629,7 +2335,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-48",
+      "id": "sw-43",
       "name": "Upsert sw_tasks",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2651,30 +2357,30 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "title": "={{ $('Webhook: POST row').first().json.body.data.title }}",
-            "description": "={{ $('Webhook: POST row').first().json.body.data.description }}",
-            "project_id": "={{ $('Webhook: POST row').first().json.body.data.project_id }}",
-            "priority": "={{ $('Webhook: POST row').first().json.body.data.priority }}",
-            "estimated_hours": "={{ $('Webhook: POST row').first().json.body.data.estimated_hours }}",
-            "deadline": "={{ $('Webhook: POST row').first().json.body.data.deadline }}",
-            "status": "={{ $('Webhook: POST row').first().json.body.data.status }}",
-            "created_by": "={{ $('Webhook: POST row').first().json.body.data.created_by }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}",
-            "completed_at": "={{ $('Webhook: POST row').first().json.body.data.completed_at }}",
-            "auto_assign_at": "={{ $('Webhook: POST row').first().json.body.data.auto_assign_at }}",
-            "points": "={{ $('Webhook: POST row').first().json.body.data.points }}",
-            "auto_assign_attempts": "={{ $('Webhook: POST row').first().json.body.data.auto_assign_attempts }}",
-            "auto_assign_paused": "={{ $('Webhook: POST row').first().json.body.data.auto_assign_paused }}",
-            "auto_assign_last_reason": "={{ $('Webhook: POST row').first().json.body.data.auto_assign_last_reason }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "title": "={{ $('Split events').item.json.data.title }}",
+            "description": "={{ $('Split events').item.json.data.description }}",
+            "project_id": "={{ $('Split events').item.json.data.project_id }}",
+            "priority": "={{ $('Split events').item.json.data.priority }}",
+            "estimated_hours": "={{ $('Split events').item.json.data.estimated_hours }}",
+            "deadline": "={{ $('Split events').item.json.data.deadline }}",
+            "status": "={{ $('Split events').item.json.data.status }}",
+            "created_by": "={{ $('Split events').item.json.data.created_by }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}",
+            "updated_at": "={{ $('Split events').item.json.data.updated_at }}",
+            "completed_at": "={{ $('Split events').item.json.data.completed_at }}",
+            "auto_assign_at": "={{ $('Split events').item.json.data.auto_assign_at }}",
+            "points": "={{ $('Split events').item.json.data.points }}",
+            "auto_assign_attempts": "={{ $('Split events').item.json.data.auto_assign_attempts }}",
+            "auto_assign_paused": "={{ $('Split events').item.json.data.auto_assign_paused }}",
+            "auto_assign_last_reason": "={{ $('Split events').item.json.data.auto_assign_last_reason }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2855,7 +2561,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-49",
+      "id": "sw-44",
       "name": "Delete sw_task_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2877,7 +2583,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -2886,7 +2592,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-50",
+      "id": "sw-45",
       "name": "Upsert sw_task_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -2908,18 +2614,18 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "skill_id": "={{ $('Webhook: POST row').first().json.body.data.skill_id }}",
-            "min_proficiency_level": "={{ $('Webhook: POST row').first().json.body.data.min_proficiency_level }}",
-            "min_numeric_score": "={{ $('Webhook: POST row').first().json.body.data.min_numeric_score }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "skill_id": "={{ $('Split events').item.json.data.skill_id }}",
+            "min_proficiency_level": "={{ $('Split events').item.json.data.min_proficiency_level }}",
+            "min_numeric_score": "={{ $('Split events').item.json.data.min_numeric_score }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -2980,7 +2686,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-51",
+      "id": "sw-46",
       "name": "Delete sw_task_assignments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3002,7 +2708,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3011,7 +2717,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-52",
+      "id": "sw-47",
       "name": "Upsert sw_task_assignments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3033,21 +2739,21 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "employee_id": "={{ $('Webhook: POST row').first().json.body.data.employee_id }}",
-            "assigned_by": "={{ $('Webhook: POST row').first().json.body.data.assigned_by }}",
-            "assigned_at": "={{ $('Webhook: POST row').first().json.body.data.assigned_at }}",
-            "is_current": "={{ $('Webhook: POST row').first().json.body.data.is_current }}",
-            "unassigned_at": "={{ $('Webhook: POST row').first().json.body.data.unassigned_at }}",
-            "reassignment_reason": "={{ $('Webhook: POST row').first().json.body.data.reassignment_reason }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "employee_id": "={{ $('Split events').item.json.data.employee_id }}",
+            "assigned_by": "={{ $('Split events').item.json.data.assigned_by }}",
+            "assigned_at": "={{ $('Split events').item.json.data.assigned_at }}",
+            "is_current": "={{ $('Split events').item.json.data.is_current }}",
+            "unassigned_at": "={{ $('Split events').item.json.data.unassigned_at }}",
+            "reassignment_reason": "={{ $('Split events').item.json.data.reassignment_reason }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -3138,7 +2844,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-53",
+      "id": "sw-48",
       "name": "Delete sw_work_logs",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3160,7 +2866,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3169,7 +2875,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-54",
+      "id": "sw-49",
       "name": "Upsert sw_work_logs",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3191,20 +2897,20 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "employee_id": "={{ $('Webhook: POST row').first().json.body.data.employee_id }}",
-            "work_date": "={{ $('Webhook: POST row').first().json.body.data.work_date }}",
-            "hours_worked": "={{ $('Webhook: POST row').first().json.body.data.hours_worked }}",
-            "description": "={{ $('Webhook: POST row').first().json.body.data.description }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "employee_id": "={{ $('Split events').item.json.data.employee_id }}",
+            "work_date": "={{ $('Split events').item.json.data.work_date }}",
+            "hours_worked": "={{ $('Split events').item.json.data.hours_worked }}",
+            "description": "={{ $('Split events').item.json.data.description }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -3285,7 +2991,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-55",
+      "id": "sw-50",
       "name": "Delete sw_task_history",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3307,7 +3013,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3316,7 +3022,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-56",
+      "id": "sw-51",
       "name": "Upsert sw_task_history",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3338,19 +3044,19 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "actor_id": "={{ $('Webhook: POST row').first().json.body.data.actor_id }}",
-            "action": "={{ $('Webhook: POST row').first().json.body.data.action }}",
-            "details": "={{ $('Webhook: POST row').first().json.body.data.details }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "actor_id": "={{ $('Split events').item.json.data.actor_id }}",
+            "action": "={{ $('Split events').item.json.data.action }}",
+            "details": "={{ $('Split events').item.json.data.details }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -3421,7 +3127,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-57",
+      "id": "sw-52",
       "name": "Delete sw_comments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3443,7 +3149,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3452,7 +3158,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-58",
+      "id": "sw-53",
       "name": "Upsert sw_comments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3474,18 +3180,18 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "user_id": "={{ $('Webhook: POST row').first().json.body.data.user_id }}",
-            "content": "={{ $('Webhook: POST row').first().json.body.data.content }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "user_id": "={{ $('Split events').item.json.data.user_id }}",
+            "content": "={{ $('Split events').item.json.data.content }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -3546,7 +3252,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-59",
+      "id": "sw-54",
       "name": "Delete sw_attachments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3568,7 +3274,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3577,7 +3283,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-60",
+      "id": "sw-55",
       "name": "Upsert sw_attachments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3599,21 +3305,21 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "uploaded_by": "={{ $('Webhook: POST row').first().json.body.data.uploaded_by }}",
-            "original_name": "={{ $('Webhook: POST row').first().json.body.data.original_name }}",
-            "stored_name": "={{ $('Webhook: POST row').first().json.body.data.stored_name }}",
-            "mime_type": "={{ $('Webhook: POST row').first().json.body.data.mime_type }}",
-            "size_bytes": "={{ $('Webhook: POST row').first().json.body.data.size_bytes }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "uploaded_by": "={{ $('Split events').item.json.data.uploaded_by }}",
+            "original_name": "={{ $('Split events').item.json.data.original_name }}",
+            "stored_name": "={{ $('Split events').item.json.data.stored_name }}",
+            "mime_type": "={{ $('Split events').item.json.data.mime_type }}",
+            "size_bytes": "={{ $('Split events').item.json.data.size_bytes }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -3704,7 +3410,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-61",
+      "id": "sw-56",
       "name": "Delete sw_notifications",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3726,7 +3432,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3735,7 +3441,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-62",
+      "id": "sw-57",
       "name": "Upsert sw_notifications",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3757,20 +3463,20 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "user_id": "={{ $('Webhook: POST row').first().json.body.data.user_id }}",
-            "title": "={{ $('Webhook: POST row').first().json.body.data.title }}",
-            "message": "={{ $('Webhook: POST row').first().json.body.data.message }}",
-            "type": "={{ $('Webhook: POST row').first().json.body.data.type }}",
-            "is_read": "={{ $('Webhook: POST row').first().json.body.data.is_read }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "user_id": "={{ $('Split events').item.json.data.user_id }}",
+            "title": "={{ $('Split events').item.json.data.title }}",
+            "message": "={{ $('Split events').item.json.data.message }}",
+            "type": "={{ $('Split events').item.json.data.type }}",
+            "is_read": "={{ $('Split events').item.json.data.is_read }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -3851,7 +3557,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-63",
+      "id": "sw-58",
       "name": "Delete sw_employee_points",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3873,7 +3579,7 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
@@ -3882,7 +3588,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-64",
+      "id": "sw-59",
       "name": "Upsert sw_employee_points",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -3904,24 +3610,24 @@
             {
               "keyName": "row_id",
               "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
+              "keyValue": "={{ String($('Split events').item.json.id) }}"
             }
           ]
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "employee_id": "={{ $('Webhook: POST row').first().json.body.data.employee_id }}",
-            "project_id": "={{ $('Webhook: POST row').first().json.body.data.project_id }}",
-            "task_id": "={{ $('Webhook: POST row').first().json.body.data.task_id }}",
-            "client_name": "={{ $('Webhook: POST row').first().json.body.data.client_name }}",
-            "points": "={{ $('Webhook: POST row').first().json.body.data.points }}",
-            "source": "={{ $('Webhook: POST row').first().json.body.data.source }}",
-            "reason": "={{ $('Webhook: POST row').first().json.body.data.reason }}",
-            "awarded_by": "={{ $('Webhook: POST row').first().json.body.data.awarded_by }}",
-            "awarded_at": "={{ $('Webhook: POST row').first().json.body.data.awarded_at }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
+            "row_id": "={{ String($('Split events').item.json.id) }}",
+            "employee_id": "={{ $('Split events').item.json.data.employee_id }}",
+            "project_id": "={{ $('Split events').item.json.data.project_id }}",
+            "task_id": "={{ $('Split events').item.json.data.task_id }}",
+            "client_name": "={{ $('Split events').item.json.data.client_name }}",
+            "points": "={{ $('Split events').item.json.data.points }}",
+            "source": "={{ $('Split events').item.json.data.source }}",
+            "reason": "={{ $('Split events').item.json.data.reason }}",
+            "awarded_by": "={{ $('Split events').item.json.data.awarded_by }}",
+            "awarded_at": "={{ $('Split events').item.json.data.awarded_at }}",
+            "created_at": "={{ $('Split events').item.json.data.created_at }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -4042,602 +3748,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-65",
-      "name": "Delete sw_email_settings",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        1680
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "deleteRows",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_settings"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "row_id",
-              "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-66",
-      "name": "Upsert sw_email_settings",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        3080
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "upsert",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_settings"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "row_id",
-              "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "enabled": "={{ $('Webhook: POST row').first().json.body.data.enabled }}",
-            "transport": "={{ $('Webhook: POST row').first().json.body.data.transport }}",
-            "smtp_host": "={{ $('Webhook: POST row').first().json.body.data.smtp_host }}",
-            "smtp_port": "={{ $('Webhook: POST row').first().json.body.data.smtp_port }}",
-            "smtp_secure": "={{ $('Webhook: POST row').first().json.body.data.smtp_secure }}",
-            "smtp_user": "={{ $('Webhook: POST row').first().json.body.data.smtp_user }}",
-            "smtp_password_enc": "={{ $('Webhook: POST row').first().json.body.data.smtp_password_enc }}",
-            "from_name": "={{ $('Webhook: POST row').first().json.body.data.from_name }}",
-            "from_email": "={{ $('Webhook: POST row').first().json.body.data.from_email }}",
-            "reply_to": "={{ $('Webhook: POST row').first().json.body.data.reply_to }}",
-            "app_url": "={{ $('Webhook: POST row').first().json.body.data.app_url }}",
-            "disabled_events": "={{ $('Webhook: POST row').first().json.body.data.disabled_events }}",
-            "updated_by": "={{ $('Webhook: POST row').first().json.body.data.updated_by }}",
-            "updated_at": "={{ $('Webhook: POST row').first().json.body.data.updated_at }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "row_id",
-              "displayName": "row_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "enabled",
-              "displayName": "enabled",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "transport",
-              "displayName": "transport",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_host",
-              "displayName": "smtp_host",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_port",
-              "displayName": "smtp_port",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_secure",
-              "displayName": "smtp_secure",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_user",
-              "displayName": "smtp_user",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_password_enc",
-              "displayName": "smtp_password_enc",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "from_name",
-              "displayName": "from_name",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "from_email",
-              "displayName": "from_email",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "reply_to",
-              "displayName": "reply_to",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "app_url",
-              "displayName": "app_url",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "disabled_events",
-              "displayName": "disabled_events",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "updated_by",
-              "displayName": "updated_by",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "updated_at",
-              "displayName": "updated_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-67",
-      "name": "Delete sw_email_outbox",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        1820
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "deleteRows",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_outbox"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "row_id",
-              "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-68",
-      "name": "Upsert sw_email_outbox",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        3220
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "upsert",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_outbox"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "row_id",
-              "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "user_id": "={{ $('Webhook: POST row').first().json.body.data.user_id }}",
-            "to_email": "={{ $('Webhook: POST row').first().json.body.data.to_email }}",
-            "subject": "={{ $('Webhook: POST row').first().json.body.data.subject }}",
-            "text_body": "={{ $('Webhook: POST row').first().json.body.data.text_body }}",
-            "html_body": "={{ $('Webhook: POST row').first().json.body.data.html_body }}",
-            "event_type": "={{ $('Webhook: POST row').first().json.body.data.event_type }}",
-            "status": "={{ $('Webhook: POST row').first().json.body.data.status }}",
-            "attempts": "={{ $('Webhook: POST row').first().json.body.data.attempts }}",
-            "last_error": "={{ $('Webhook: POST row').first().json.body.data.last_error }}",
-            "transport": "={{ $('Webhook: POST row').first().json.body.data.transport }}",
-            "next_attempt_at": "={{ $('Webhook: POST row').first().json.body.data.next_attempt_at }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}",
-            "sent_at": "={{ $('Webhook: POST row').first().json.body.data.sent_at }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "row_id",
-              "displayName": "row_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "user_id",
-              "displayName": "user_id",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "to_email",
-              "displayName": "to_email",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "subject",
-              "displayName": "subject",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "text_body",
-              "displayName": "text_body",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "html_body",
-              "displayName": "html_body",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "event_type",
-              "displayName": "event_type",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "status",
-              "displayName": "status",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "attempts",
-              "displayName": "attempts",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "last_error",
-              "displayName": "last_error",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "transport",
-              "displayName": "transport",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "next_attempt_at",
-              "displayName": "next_attempt_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "sent_at",
-              "displayName": "sent_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-69",
-      "name": "Delete sw_password_resets",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        1960
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "deleteRows",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_password_resets"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "row_id",
-              "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-70",
-      "name": "Upsert sw_password_resets",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        880,
-        3360
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "upsert",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_password_resets"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "row_id",
-              "condition": "eq",
-              "keyValue": "={{ String($('Webhook: POST row').first().json.body.id) }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "row_id": "={{ String($('Webhook: POST row').first().json.body.id) }}",
-            "user_id": "={{ $('Webhook: POST row').first().json.body.data.user_id }}",
-            "token_hash": "={{ $('Webhook: POST row').first().json.body.data.token_hash }}",
-            "expires_at": "={{ $('Webhook: POST row').first().json.body.data.expires_at }}",
-            "used_at": "={{ $('Webhook: POST row').first().json.body.data.used_at }}",
-            "created_at": "={{ $('Webhook: POST row').first().json.body.data.created_at }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "row_id",
-              "displayName": "row_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "user_id",
-              "displayName": "user_id",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "token_hash",
-              "displayName": "token_hash",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "expires_at",
-              "displayName": "expires_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "used_at",
-              "displayName": "used_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-71",
+      "id": "sw-60",
       "name": "Note: Read",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -4646,15 +3757,15 @@
         3700
       ],
       "parameters": {
-        "content": "### n8n → Backend (every minute) and `GET /webhook/sw-db/rows`\nBoth read all tables. The ledger is read first so a row being written is never mistaken for a deleted one.",
+        "content": "### n8n → Backend (every 15 s)\nReads the ledger first so a row being written is never mistaken for a deleted one.",
         "width": 900,
         "height": 120,
         "color": 5
       }
     },
     {
-      "id": "sw-72",
-      "name": "Every minute",
+      "id": "sw-61",
+      "name": "Every 15 seconds",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -4665,39 +3776,15 @@
         "rule": {
           "interval": [
             {
-              "field": "minutes",
-              "minutesInterval": 1
+              "field": "seconds",
+              "secondsInterval": 15
             }
           ]
         }
       }
     },
     {
-      "id": "sw-73",
-      "name": "Webhook: GET all rows",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [
-        0,
-        4100
-      ],
-      "parameters": {
-        "authentication": "headerAuth",
-        "httpMethod": "GET",
-        "path": "sw-db/rows",
-        "responseMode": "responseNode",
-        "options": {}
-      },
-      "webhookId": "swdb-get-rows",
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "3B4XAWV6pAkkSTVo",
-          "name": "Smart Workflow Secret Header"
-        }
-      }
-    },
-    {
-      "id": "sw-74",
+      "id": "sw-62",
       "name": "Read sw_sync_ledger",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4719,7 +3806,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-75",
+      "id": "sw-63",
       "name": "Read sw_departments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4741,7 +3828,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-76",
+      "id": "sw-64",
       "name": "Read sw_users",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4763,7 +3850,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-77",
+      "id": "sw-65",
       "name": "Read sw_employees",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4785,7 +3872,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-78",
+      "id": "sw-66",
       "name": "Read sw_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4807,7 +3894,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-79",
+      "id": "sw-67",
       "name": "Read sw_employee_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4829,7 +3916,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-80",
+      "id": "sw-68",
       "name": "Read sw_projects",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4851,7 +3938,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-81",
+      "id": "sw-69",
       "name": "Read sw_project_members",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4873,7 +3960,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-82",
+      "id": "sw-70",
       "name": "Read sw_tasks",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4895,7 +3982,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-83",
+      "id": "sw-71",
       "name": "Read sw_task_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4917,7 +4004,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-84",
+      "id": "sw-72",
       "name": "Read sw_task_assignments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4939,7 +4026,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-85",
+      "id": "sw-73",
       "name": "Read sw_work_logs",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4961,7 +4048,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-86",
+      "id": "sw-74",
       "name": "Read sw_task_history",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -4983,7 +4070,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-87",
+      "id": "sw-75",
       "name": "Read sw_comments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5005,7 +4092,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-88",
+      "id": "sw-76",
       "name": "Read sw_attachments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5027,7 +4114,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-89",
+      "id": "sw-77",
       "name": "Read sw_notifications",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5049,7 +4136,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-90",
+      "id": "sw-78",
       "name": "Read sw_employee_points",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5071,137 +4158,7 @@
       "executeOnce": true
     },
     {
-      "id": "sw-91",
-      "name": "Read sw_email_settings",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        3960,
-        4000
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_settings"
-        },
-        "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
-    },
-    {
-      "id": "sw-92",
-      "name": "Read sw_email_outbox",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        4180,
-        4000
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_outbox"
-        },
-        "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
-    },
-    {
-      "id": "sw-93",
-      "name": "Read sw_password_resets",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        4400,
-        4000
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "get",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_password_resets"
-        },
-        "returnAll": true
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
-    },
-    {
-      "id": "sw-94",
-      "name": "Cold start request?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        0,
-        4400
-      ],
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "Cold start request?",
-              "leftValue": "={{ $('Webhook: GET all rows').isExecuted }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      }
-    },
-    {
-      "id": "sw-95",
-      "name": "Collect tables",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        220,
-        4300
-      ],
-      "parameters": {
-        "jsCode": "const rowsOf = (name) => $(`Read ${name}`).all().map((i) => i.json).filter((r) => r.id);\nconst tables = {};\nfor (const table of [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\",\"email_settings\",\"email_outbox\",\"password_resets\"]) tables[table] = rowsOf(`sw_${table}`);\nreturn [{ json: { success: true, tables } }];"
-      }
-    },
-    {
-      "id": "sw-96",
-      "name": "Respond 200 (All rows)",
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.1,
-      "position": [
-        440,
-        4300
-      ],
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ $json }}",
-        "options": {
-          "responseCode": 200
-        }
-      }
-    },
-    {
-      "id": "sw-97",
+      "id": "sw-79",
       "name": "Plan changes",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -5210,11 +4167,11 @@
         4600
       ],
       "parameters": {
-        "jsCode": "const rowsOf = (name) => $(`Read ${name}`).all().map((i) => i.json).filter((r) => r.id);\nconst COLS = {\"departments\":[\"row_id\",\"name\",\"description\",\"is_active\",\"created_at\",\"updated_at\"],\"users\":[\"row_id\",\"email\",\"password_hash\",\"role\",\"approval_status\",\"is_active\",\"rejection_reason\",\"approved_by\",\"approved_at\",\"created_at\",\"updated_at\",\"avatar_file\",\"password_changed_at\"],\"employees\":[\"row_id\",\"user_id\",\"employee_code\",\"full_name\",\"category\",\"department_id\",\"job_position\",\"phone_number\",\"daily_capacity_hours\",\"is_active\",\"created_at\",\"updated_at\"],\"skills\":[\"row_id\",\"name\",\"category\",\"description\",\"created_at\"],\"employee_skills\":[\"row_id\",\"employee_id\",\"skill_id\",\"proficiency_level\",\"numeric_score\",\"created_at\",\"updated_at\"],\"projects\":[\"row_id\",\"name\",\"description\",\"department_id\",\"start_date\",\"end_date\",\"requires_membership\",\"is_archived\",\"created_by\",\"created_at\",\"updated_at\",\"client_name\"],\"project_members\":[\"row_id\",\"project_id\",\"employee_id\",\"joined_at\"],\"tasks\":[\"row_id\",\"title\",\"description\",\"project_id\",\"priority\",\"estimated_hours\",\"deadline\",\"status\",\"created_by\",\"created_at\",\"updated_at\",\"completed_at\",\"auto_assign_at\",\"points\",\"auto_assign_attempts\",\"auto_assign_paused\",\"auto_assign_last_reason\"],\"task_skills\":[\"row_id\",\"task_id\",\"skill_id\",\"min_proficiency_level\",\"min_numeric_score\"],\"task_assignments\":[\"row_id\",\"task_id\",\"employee_id\",\"assigned_by\",\"assigned_at\",\"is_current\",\"unassigned_at\",\"reassignment_reason\"],\"work_logs\":[\"row_id\",\"task_id\",\"employee_id\",\"work_date\",\"hours_worked\",\"description\",\"created_at\"],\"task_history\":[\"row_id\",\"task_id\",\"actor_id\",\"action\",\"details\",\"created_at\"],\"comments\":[\"row_id\",\"task_id\",\"user_id\",\"content\",\"created_at\"],\"attachments\":[\"row_id\",\"task_id\",\"uploaded_by\",\"original_name\",\"stored_name\",\"mime_type\",\"size_bytes\",\"created_at\"],\"notifications\":[\"row_id\",\"user_id\",\"title\",\"message\",\"type\",\"is_read\",\"created_at\"],\"employee_points\":[\"row_id\",\"employee_id\",\"project_id\",\"task_id\",\"client_name\",\"points\",\"source\",\"reason\",\"awarded_by\",\"awarded_at\",\"created_at\"],\"email_settings\":[\"row_id\",\"enabled\",\"transport\",\"smtp_host\",\"smtp_port\",\"smtp_secure\",\"smtp_user\",\"smtp_password_enc\",\"from_name\",\"from_email\",\"reply_to\",\"app_url\",\"disabled_events\",\"updated_by\",\"updated_at\"],\"email_outbox\":[\"row_id\",\"user_id\",\"to_email\",\"subject\",\"text_body\",\"html_body\",\"event_type\",\"status\",\"attempts\",\"last_error\",\"transport\",\"next_attempt_at\",\"created_at\",\"sent_at\"],\"password_resets\":[\"row_id\",\"user_id\",\"token_hash\",\"expires_at\",\"used_at\",\"created_at\"]};\nconst ledger = new Map(rowsOf('sw_sync_ledger').map((r) => [`${r.tbl}|${r.row_id}`, r]));\nconst upserts = [];\nconst deletes = [];\nfor (const [table, cols] of Object.entries(COLS)) {\n  const seen = new Set();\n  for (const row of rowsOf(`sw_${table}`)) {\n    const id = row.row_id || null;\n    if (id) seen.add(id);\n    const known = id ? ledger.get(`${table}|${id}`) : null;\n    if (known && known.hash === JSON.stringify(cols.map((k) => row[k] === null || row[k] === undefined ? '' : String(row[k])))) continue;\n    const data = Object.fromEntries(cols.filter((c) => c !== 'row_id').map((c) => [c, row[c]]));\n    upserts.push({ table, action: known ? 'update' : 'create', id, data, n8nRowId: row.id });\n  }\n  const gone = [...ledger.values()].filter((r) => r.tbl === table && !seen.has(r.row_id));\n  // Guard against an emptied or re-created table wiping SQLite.\n  if (gone.length > 50) {\n    throw new Error(`${gone.length} rows vanished from sw_${table}. Run \"npm run n8n:push\" to restore them, or delete their sw_sync_ledger entries.`);\n  }\n  deletes.unshift(...gone.map((r) => ({ table, action: 'delete', id: r.row_id, data: null })));\n}\nreturn [...upserts, ...deletes].map((json) => ({ json }));"
+        "jsCode": "const rowsOf = (name) => $(`Read ${name}`).all().map((i) => i.json).filter((r) => r.id);\nconst COLS = {\"departments\":[\"row_id\",\"name\",\"description\",\"is_active\",\"created_at\",\"updated_at\"],\"users\":[\"row_id\",\"email\",\"approval_status\",\"is_active\",\"rejection_reason\",\"approved_by\",\"approved_at\",\"created_at\",\"updated_at\",\"avatar_file\",\"password_changed_at\"],\"employees\":[\"row_id\",\"user_id\",\"employee_code\",\"full_name\",\"category\",\"department_id\",\"job_position\",\"phone_number\",\"daily_capacity_hours\",\"is_active\",\"created_at\",\"updated_at\"],\"skills\":[\"row_id\",\"name\",\"category\",\"description\",\"created_at\"],\"employee_skills\":[\"row_id\",\"employee_id\",\"skill_id\",\"proficiency_level\",\"numeric_score\",\"created_at\",\"updated_at\"],\"projects\":[\"row_id\",\"name\",\"description\",\"department_id\",\"start_date\",\"end_date\",\"requires_membership\",\"is_archived\",\"created_by\",\"created_at\",\"updated_at\",\"client_name\"],\"project_members\":[\"row_id\",\"project_id\",\"employee_id\",\"joined_at\"],\"tasks\":[\"row_id\",\"title\",\"description\",\"project_id\",\"priority\",\"estimated_hours\",\"deadline\",\"status\",\"created_by\",\"created_at\",\"updated_at\",\"completed_at\",\"auto_assign_at\",\"points\",\"auto_assign_attempts\",\"auto_assign_paused\",\"auto_assign_last_reason\"],\"task_skills\":[\"row_id\",\"task_id\",\"skill_id\",\"min_proficiency_level\",\"min_numeric_score\"],\"task_assignments\":[\"row_id\",\"task_id\",\"employee_id\",\"assigned_by\",\"assigned_at\",\"is_current\",\"unassigned_at\",\"reassignment_reason\"],\"work_logs\":[\"row_id\",\"task_id\",\"employee_id\",\"work_date\",\"hours_worked\",\"description\",\"created_at\"],\"task_history\":[\"row_id\",\"task_id\",\"actor_id\",\"action\",\"details\",\"created_at\"],\"comments\":[\"row_id\",\"task_id\",\"user_id\",\"content\",\"created_at\"],\"attachments\":[\"row_id\",\"task_id\",\"uploaded_by\",\"original_name\",\"stored_name\",\"mime_type\",\"size_bytes\",\"created_at\"],\"notifications\":[\"row_id\",\"user_id\",\"title\",\"message\",\"type\",\"is_read\",\"created_at\"],\"employee_points\":[\"row_id\",\"employee_id\",\"project_id\",\"task_id\",\"client_name\",\"points\",\"source\",\"reason\",\"awarded_by\",\"awarded_at\",\"created_at\"]};\nconst ledger = new Map(rowsOf('sw_sync_ledger').map((r) => [`${r.tbl}|${r.row_id}`, r]));\nconst upserts = [];\nconst deletes = [];\nfor (const [table, cols] of Object.entries(COLS)) {\n  const seen = new Set();\n  for (const row of rowsOf(`sw_${table}`)) {\n    const id = row.row_id || null;\n    if (id) seen.add(id);\n    const known = id ? ledger.get(`${table}|${id}`) : null;\n    if (known && known.hash === JSON.stringify(cols.map((k) => row[k] === null || row[k] === undefined ? '' : String(row[k])))) continue;\n    const data = Object.fromEntries(cols.filter((c) => c !== 'row_id').map((c) => [c, row[c]]));\n    upserts.push({ table, action: known ? 'update' : 'create', id, data, n8nRowId: row.id });\n  }\n  const gone = [...ledger.values()].filter((r) => r.tbl === table && !seen.has(r.row_id));\n  // Guard against an emptied or re-created table wiping SQLite.\n  if (gone.length > 50) {\n    throw new Error(`${gone.length} rows vanished from sw_${table}. Run \"npm run n8n:push\" to restore them, or delete their sw_sync_ledger entries.`);\n  }\n  deletes.unshift(...gone.map((r) => ({ table, action: 'delete', id: r.row_id, data: null })));\n}\nreturn [...upserts, ...deletes].map((json) => ({ json }));"
       }
     },
     {
-      "id": "sw-98",
+      "id": "sw-80",
       "name": "Config: Backend URL",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -5238,7 +4195,7 @@
       }
     },
     {
-      "id": "sw-99",
+      "id": "sw-81",
       "name": "Send row to backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -5276,7 +4233,7 @@
       }
     },
     {
-      "id": "sw-100",
+      "id": "sw-82",
       "name": "Accepted?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -5310,7 +4267,7 @@
       }
     },
     {
-      "id": "sw-101",
+      "id": "sw-83",
       "name": "Was delete?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -5344,7 +4301,7 @@
       }
     },
     {
-      "id": "sw-102",
+      "id": "sw-84",
       "name": "Write back: by table",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
@@ -5354,12 +4311,12 @@
       ],
       "parameters": {
         "mode": "expression",
-        "numberOutputs": 19,
-        "output": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\",\"email_settings\",\"email_outbox\",\"password_resets\"].indexOf($json.data.table) }}"
+        "numberOutputs": 16,
+        "output": "={{ [\"departments\",\"users\",\"employees\",\"skills\",\"employee_skills\",\"projects\",\"project_members\",\"tasks\",\"task_skills\",\"task_assignments\",\"work_logs\",\"task_history\",\"comments\",\"attachments\",\"notifications\",\"employee_points\"].indexOf($json.data.table) }}"
       }
     },
     {
-      "id": "sw-103",
+      "id": "sw-85",
       "name": "Rejected by backend",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
@@ -5370,7 +4327,7 @@
       "parameters": {}
     },
     {
-      "id": "sw-104",
+      "id": "sw-86",
       "name": "Poll ledger: forget",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5406,7 +4363,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-105",
+      "id": "sw-87",
       "name": "Poll ledger: remember",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5442,7 +4399,7 @@
           "value": {
             "tbl": "={{ $('Send row to backend').item.json.data.table }}",
             "row_id": "={{ $('Send row to backend').item.json.data.id }}",
-            "hash": "={{ JSON.stringify(({\"departments\":[\"row_id\",\"name\",\"description\",\"is_active\",\"created_at\",\"updated_at\"],\"users\":[\"row_id\",\"email\",\"password_hash\",\"role\",\"approval_status\",\"is_active\",\"rejection_reason\",\"approved_by\",\"approved_at\",\"created_at\",\"updated_at\",\"avatar_file\",\"password_changed_at\"],\"employees\":[\"row_id\",\"user_id\",\"employee_code\",\"full_name\",\"category\",\"department_id\",\"job_position\",\"phone_number\",\"daily_capacity_hours\",\"is_active\",\"created_at\",\"updated_at\"],\"skills\":[\"row_id\",\"name\",\"category\",\"description\",\"created_at\"],\"employee_skills\":[\"row_id\",\"employee_id\",\"skill_id\",\"proficiency_level\",\"numeric_score\",\"created_at\",\"updated_at\"],\"projects\":[\"row_id\",\"name\",\"description\",\"department_id\",\"start_date\",\"end_date\",\"requires_membership\",\"is_archived\",\"created_by\",\"created_at\",\"updated_at\",\"client_name\"],\"project_members\":[\"row_id\",\"project_id\",\"employee_id\",\"joined_at\"],\"tasks\":[\"row_id\",\"title\",\"description\",\"project_id\",\"priority\",\"estimated_hours\",\"deadline\",\"status\",\"created_by\",\"created_at\",\"updated_at\",\"completed_at\",\"auto_assign_at\",\"points\",\"auto_assign_attempts\",\"auto_assign_paused\",\"auto_assign_last_reason\"],\"task_skills\":[\"row_id\",\"task_id\",\"skill_id\",\"min_proficiency_level\",\"min_numeric_score\"],\"task_assignments\":[\"row_id\",\"task_id\",\"employee_id\",\"assigned_by\",\"assigned_at\",\"is_current\",\"unassigned_at\",\"reassignment_reason\"],\"work_logs\":[\"row_id\",\"task_id\",\"employee_id\",\"work_date\",\"hours_worked\",\"description\",\"created_at\"],\"task_history\":[\"row_id\",\"task_id\",\"actor_id\",\"action\",\"details\",\"created_at\"],\"comments\":[\"row_id\",\"task_id\",\"user_id\",\"content\",\"created_at\"],\"attachments\":[\"row_id\",\"task_id\",\"uploaded_by\",\"original_name\",\"stored_name\",\"mime_type\",\"size_bytes\",\"created_at\"],\"notifications\":[\"row_id\",\"user_id\",\"title\",\"message\",\"type\",\"is_read\",\"created_at\"],\"employee_points\":[\"row_id\",\"employee_id\",\"project_id\",\"task_id\",\"client_name\",\"points\",\"source\",\"reason\",\"awarded_by\",\"awarded_at\",\"created_at\"],\"email_settings\":[\"row_id\",\"enabled\",\"transport\",\"smtp_host\",\"smtp_port\",\"smtp_secure\",\"smtp_user\",\"smtp_password_enc\",\"from_name\",\"from_email\",\"reply_to\",\"app_url\",\"disabled_events\",\"updated_by\",\"updated_at\"],\"email_outbox\":[\"row_id\",\"user_id\",\"to_email\",\"subject\",\"text_body\",\"html_body\",\"event_type\",\"status\",\"attempts\",\"last_error\",\"transport\",\"next_attempt_at\",\"created_at\",\"sent_at\"],\"password_resets\":[\"row_id\",\"user_id\",\"token_hash\",\"expires_at\",\"used_at\",\"created_at\"]})[$('Send row to backend').item.json.data.table].map((k) => $json[k] === null || $json[k] === undefined ? '' : String($json[k]))) }}"
+            "hash": "={{ JSON.stringify(({\"departments\":[\"row_id\",\"name\",\"description\",\"is_active\",\"created_at\",\"updated_at\"],\"users\":[\"row_id\",\"email\",\"approval_status\",\"is_active\",\"rejection_reason\",\"approved_by\",\"approved_at\",\"created_at\",\"updated_at\",\"avatar_file\",\"password_changed_at\"],\"employees\":[\"row_id\",\"user_id\",\"employee_code\",\"full_name\",\"category\",\"department_id\",\"job_position\",\"phone_number\",\"daily_capacity_hours\",\"is_active\",\"created_at\",\"updated_at\"],\"skills\":[\"row_id\",\"name\",\"category\",\"description\",\"created_at\"],\"employee_skills\":[\"row_id\",\"employee_id\",\"skill_id\",\"proficiency_level\",\"numeric_score\",\"created_at\",\"updated_at\"],\"projects\":[\"row_id\",\"name\",\"description\",\"department_id\",\"start_date\",\"end_date\",\"requires_membership\",\"is_archived\",\"created_by\",\"created_at\",\"updated_at\",\"client_name\"],\"project_members\":[\"row_id\",\"project_id\",\"employee_id\",\"joined_at\"],\"tasks\":[\"row_id\",\"title\",\"description\",\"project_id\",\"priority\",\"estimated_hours\",\"deadline\",\"status\",\"created_by\",\"created_at\",\"updated_at\",\"completed_at\",\"auto_assign_at\",\"points\",\"auto_assign_attempts\",\"auto_assign_paused\",\"auto_assign_last_reason\"],\"task_skills\":[\"row_id\",\"task_id\",\"skill_id\",\"min_proficiency_level\",\"min_numeric_score\"],\"task_assignments\":[\"row_id\",\"task_id\",\"employee_id\",\"assigned_by\",\"assigned_at\",\"is_current\",\"unassigned_at\",\"reassignment_reason\"],\"work_logs\":[\"row_id\",\"task_id\",\"employee_id\",\"work_date\",\"hours_worked\",\"description\",\"created_at\"],\"task_history\":[\"row_id\",\"task_id\",\"actor_id\",\"action\",\"details\",\"created_at\"],\"comments\":[\"row_id\",\"task_id\",\"user_id\",\"content\",\"created_at\"],\"attachments\":[\"row_id\",\"task_id\",\"uploaded_by\",\"original_name\",\"stored_name\",\"mime_type\",\"size_bytes\",\"created_at\"],\"notifications\":[\"row_id\",\"user_id\",\"title\",\"message\",\"type\",\"is_read\",\"created_at\"],\"employee_points\":[\"row_id\",\"employee_id\",\"project_id\",\"task_id\",\"client_name\",\"points\",\"source\",\"reason\",\"awarded_by\",\"awarded_at\",\"created_at\"]})[$('Send row to backend').item.json.data.table].map((k) => $json[k] === null || $json[k] === undefined ? '' : String($json[k]))) }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -5483,7 +4440,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-106",
+      "id": "sw-88",
       "name": "Write back sw_departments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5588,7 +4545,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-107",
+      "id": "sw-89",
       "name": "Write back sw_users",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5619,8 +4576,6 @@
           "value": {
             "row_id": "={{ String($json.data.id) }}",
             "email": "={{ $json.data.data.email }}",
-            "password_hash": "={{ $json.data.data.password_hash }}",
-            "role": "={{ $json.data.data.role }}",
             "approval_status": "={{ $json.data.data.approval_status }}",
             "is_active": "={{ $json.data.data.is_active }}",
             "rejection_reason": "={{ $json.data.data.rejection_reason }}",
@@ -5646,26 +4601,6 @@
             {
               "id": "email",
               "displayName": "email",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "password_hash",
-              "displayName": "password_hash",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "role",
-              "displayName": "role",
               "type": "string",
               "required": false,
               "defaultMatch": false,
@@ -5770,7 +4705,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-108",
+      "id": "sw-90",
       "name": "Write back sw_employees",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -5941,7 +4876,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-109",
+      "id": "sw-91",
       "name": "Write back sw_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6035,7 +4970,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-110",
+      "id": "sw-92",
       "name": "Write back sw_employee_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6151,7 +5086,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-111",
+      "id": "sw-93",
       "name": "Write back sw_projects",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6322,7 +5257,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-112",
+      "id": "sw-94",
       "name": "Write back sw_project_members",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6405,7 +5340,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-113",
+      "id": "sw-95",
       "name": "Write back sw_tasks",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6631,7 +5566,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-114",
+      "id": "sw-96",
       "name": "Write back sw_task_skills",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6725,7 +5660,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-115",
+      "id": "sw-97",
       "name": "Write back sw_task_assignments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6852,7 +5787,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-116",
+      "id": "sw-98",
       "name": "Write back sw_work_logs",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -6968,7 +5903,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-117",
+      "id": "sw-99",
       "name": "Write back sw_task_history",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -7073,7 +6008,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-118",
+      "id": "sw-100",
       "name": "Write back sw_comments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -7167,7 +6102,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-119",
+      "id": "sw-101",
       "name": "Write back sw_attachments",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -7294,7 +6229,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-120",
+      "id": "sw-102",
       "name": "Write back sw_notifications",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -7410,7 +6345,7 @@
       "alwaysOutputData": true
     },
     {
-      "id": "sw-121",
+      "id": "sw-103",
       "name": "Write back sw_employee_points",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
@@ -7546,508 +6481,6 @@
             {
               "id": "awarded_at",
               "displayName": "awarded_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-122",
-      "name": "Write back sw_email_settings",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1540,
-        5880
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "update",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_settings"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "id",
-              "condition": "eq",
-              "keyValue": "={{ $('Plan changes').item.json.n8nRowId }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "row_id": "={{ String($json.data.id) }}",
-            "enabled": "={{ $json.data.data.enabled }}",
-            "transport": "={{ $json.data.data.transport }}",
-            "smtp_host": "={{ $json.data.data.smtp_host }}",
-            "smtp_port": "={{ $json.data.data.smtp_port }}",
-            "smtp_secure": "={{ $json.data.data.smtp_secure }}",
-            "smtp_user": "={{ $json.data.data.smtp_user }}",
-            "smtp_password_enc": "={{ $json.data.data.smtp_password_enc }}",
-            "from_name": "={{ $json.data.data.from_name }}",
-            "from_email": "={{ $json.data.data.from_email }}",
-            "reply_to": "={{ $json.data.data.reply_to }}",
-            "app_url": "={{ $json.data.data.app_url }}",
-            "disabled_events": "={{ $json.data.data.disabled_events }}",
-            "updated_by": "={{ $json.data.data.updated_by }}",
-            "updated_at": "={{ $json.data.data.updated_at }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "row_id",
-              "displayName": "row_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "enabled",
-              "displayName": "enabled",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "transport",
-              "displayName": "transport",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_host",
-              "displayName": "smtp_host",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_port",
-              "displayName": "smtp_port",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_secure",
-              "displayName": "smtp_secure",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_user",
-              "displayName": "smtp_user",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "smtp_password_enc",
-              "displayName": "smtp_password_enc",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "from_name",
-              "displayName": "from_name",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "from_email",
-              "displayName": "from_email",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "reply_to",
-              "displayName": "reply_to",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "app_url",
-              "displayName": "app_url",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "disabled_events",
-              "displayName": "disabled_events",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "updated_by",
-              "displayName": "updated_by",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "updated_at",
-              "displayName": "updated_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-123",
-      "name": "Write back sw_email_outbox",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1540,
-        6020
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "update",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_email_outbox"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "id",
-              "condition": "eq",
-              "keyValue": "={{ $('Plan changes').item.json.n8nRowId }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "row_id": "={{ String($json.data.id) }}",
-            "user_id": "={{ $json.data.data.user_id }}",
-            "to_email": "={{ $json.data.data.to_email }}",
-            "subject": "={{ $json.data.data.subject }}",
-            "text_body": "={{ $json.data.data.text_body }}",
-            "html_body": "={{ $json.data.data.html_body }}",
-            "event_type": "={{ $json.data.data.event_type }}",
-            "status": "={{ $json.data.data.status }}",
-            "attempts": "={{ $json.data.data.attempts }}",
-            "last_error": "={{ $json.data.data.last_error }}",
-            "transport": "={{ $json.data.data.transport }}",
-            "next_attempt_at": "={{ $json.data.data.next_attempt_at }}",
-            "created_at": "={{ $json.data.data.created_at }}",
-            "sent_at": "={{ $json.data.data.sent_at }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "row_id",
-              "displayName": "row_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "user_id",
-              "displayName": "user_id",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "to_email",
-              "displayName": "to_email",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "subject",
-              "displayName": "subject",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "text_body",
-              "displayName": "text_body",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "html_body",
-              "displayName": "html_body",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "event_type",
-              "displayName": "event_type",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "status",
-              "displayName": "status",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "attempts",
-              "displayName": "attempts",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "last_error",
-              "displayName": "last_error",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "transport",
-              "displayName": "transport",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "next_attempt_at",
-              "displayName": "next_attempt_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "created_at",
-              "displayName": "created_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "sent_at",
-              "displayName": "sent_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            }
-          ]
-        },
-        "options": {}
-      },
-      "alwaysOutputData": true
-    },
-    {
-      "id": "sw-124",
-      "name": "Write back sw_password_resets",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        1540,
-        6160
-      ],
-      "parameters": {
-        "resource": "row",
-        "operation": "update",
-        "dataTableId": {
-          "__rl": true,
-          "mode": "name",
-          "value": "sw_password_resets"
-        },
-        "matchType": "allConditions",
-        "filters": {
-          "conditions": [
-            {
-              "keyName": "id",
-              "condition": "eq",
-              "keyValue": "={{ $('Plan changes').item.json.n8nRowId }}"
-            }
-          ]
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "row_id": "={{ String($json.data.id) }}",
-            "user_id": "={{ $json.data.data.user_id }}",
-            "token_hash": "={{ $json.data.data.token_hash }}",
-            "expires_at": "={{ $json.data.data.expires_at }}",
-            "used_at": "={{ $json.data.data.used_at }}",
-            "created_at": "={{ $json.data.data.created_at }}"
-          },
-          "matchingColumns": [],
-          "schema": [
-            {
-              "id": "row_id",
-              "displayName": "row_id",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "user_id",
-              "displayName": "user_id",
-              "type": "number",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "token_hash",
-              "displayName": "token_hash",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "expires_at",
-              "displayName": "expires_at",
-              "type": "string",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "readOnly": false,
-              "removed": false
-            },
-            {
-              "id": "used_at",
-              "displayName": "used_at",
               "type": "string",
               "required": false,
               "defaultMatch": false,
@@ -8253,39 +6686,6 @@
       "main": [
         [
           {
-            "node": "Create sw_email_settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Create sw_email_settings": {
-      "main": [
-        [
-          {
-            "node": "Create sw_email_outbox",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Create sw_email_outbox": {
-      "main": [
-        [
-          {
-            "node": "Create sw_password_resets",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Create sw_password_resets": {
-      "main": [
-        [
-          {
             "node": "Create sw_sync_ledger",
             "type": "main",
             "index": 0
@@ -8297,25 +6697,18 @@
       "main": [
         [
           {
-            "node": "Valid event?",
+            "node": "Split events",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Valid event?": {
+    "Split events": {
       "main": [
         [
           {
             "node": "Is delete?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Respond 400",
             "type": "main",
             "index": 0
           }
@@ -8334,28 +6727,6 @@
         [
           {
             "node": "Upsert: by table",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ledger: forget": {
-      "main": [
-        [
-          {
-            "node": "Respond 200 (Row)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Ledger: remember": {
-      "main": [
-        [
-          {
-            "node": "Respond 200 (Row)",
             "type": "main",
             "index": 0
           }
@@ -8472,27 +6843,6 @@
         [
           {
             "node": "Delete sw_employee_points",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Delete sw_email_settings",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Delete sw_email_outbox",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Delete sw_password_resets",
             "type": "main",
             "index": 0
           }
@@ -8620,27 +6970,6 @@
         [
           {
             "node": "Upsert sw_employee_points",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Upsert sw_email_settings",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Upsert sw_email_outbox",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Upsert sw_password_resets",
             "type": "main",
             "index": 0
           }
@@ -8988,84 +7317,7 @@
         ]
       ]
     },
-    "Delete sw_email_settings": {
-      "main": [
-        [
-          {
-            "node": "Ledger: forget",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upsert sw_email_settings": {
-      "main": [
-        [
-          {
-            "node": "Ledger: remember",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Delete sw_email_outbox": {
-      "main": [
-        [
-          {
-            "node": "Ledger: forget",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upsert sw_email_outbox": {
-      "main": [
-        [
-          {
-            "node": "Ledger: remember",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Delete sw_password_resets": {
-      "main": [
-        [
-          {
-            "node": "Ledger: forget",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Upsert sw_password_resets": {
-      "main": [
-        [
-          {
-            "node": "Ledger: remember",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Every minute": {
-      "main": [
-        [
-          {
-            "node": "Read sw_sync_ledger",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Webhook: GET all rows": {
+    "Every 15 seconds": {
       "main": [
         [
           {
@@ -9256,69 +7508,7 @@
       "main": [
         [
           {
-            "node": "Read sw_email_settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read sw_email_settings": {
-      "main": [
-        [
-          {
-            "node": "Read sw_email_outbox",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read sw_email_outbox": {
-      "main": [
-        [
-          {
-            "node": "Read sw_password_resets",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read sw_password_resets": {
-      "main": [
-        [
-          {
-            "node": "Cold start request?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Cold start request?": {
-      "main": [
-        [
-          {
-            "node": "Collect tables",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
             "node": "Plan changes",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Collect tables": {
-      "main": [
-        [
-          {
-            "node": "Respond 200 (All rows)",
             "type": "main",
             "index": 0
           }
@@ -9507,27 +7697,6 @@
             "type": "main",
             "index": 0
           }
-        ],
-        [
-          {
-            "node": "Write back sw_email_settings",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Write back sw_email_outbox",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Write back sw_password_resets",
-            "type": "main",
-            "index": 0
-          }
         ]
       ]
     },
@@ -9697,39 +7866,6 @@
       ]
     },
     "Write back sw_employee_points": {
-      "main": [
-        [
-          {
-            "node": "Poll ledger: remember",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Write back sw_email_settings": {
-      "main": [
-        [
-          {
-            "node": "Poll ledger: remember",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Write back sw_email_outbox": {
-      "main": [
-        [
-          {
-            "node": "Poll ledger: remember",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Write back sw_password_resets": {
       "main": [
         [
           {
