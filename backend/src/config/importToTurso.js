@@ -85,9 +85,7 @@ try {
     if (a !== b) mismatches += 1;
     console.log(`${table.padEnd(18)} ${String(a).padStart(6)}  ${String(b).padStart(6)}${a === b ? '' : '  <-- MISMATCH'}`);
   }
-  const queued = await count(to, 'sync_outbox');
   console.log(mismatches ? `\n${mismatches} table(s) differ.` : '\nAll row counts match.');
-  console.log(`${queued} change(s) queued for n8n; the server sends them once N8N_ROW_SYNC_URL points at the updated workflow.`);
   process.exitCode = mismatches ? 1 : 0;
 } finally {
   from.close();

@@ -25,9 +25,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "db:migrate": "node src/config/migrate.js",
     "db:status": "node src/config/status.js",
-    "n8n:push": "node src/config/n8nPush.js",
-    "db:import": "node src/config/importToTurso.js",
-    "n8n:import-snapshot": "node src/config/n8nImportSnapshot.js"
+    "db:import": "node src/config/importToTurso.js"
   },
   "keywords": [
     "express",

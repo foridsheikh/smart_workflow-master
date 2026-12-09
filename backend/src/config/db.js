@@ -5,13 +5,11 @@ import { fileURLToPath } from 'url';
 import { env } from './env.js';
 import { readSchemaVersion, runMigrations, SCHEMA_VERSION } from './schema.js';
 import { populateSeedData } from './seedData.js';
-import { ackBatch, applyRow, flushOutbox, pullBatch, queueAllRows, queueRow, scheduleFlush, syncEnabled, syncIdle } from './rowSync.js';
 
 /*
  * One libSQL database for every mode:
  *   - TURSO_DATABASE_URL set: hosted Turso, shared by every server / Vercel instance.
  *   - otherwise: the local file backend/data/<DB_FILE>, or ':memory:' for tests.
- * Changed rows reach n8n through the transactional outbox (see rowSync.js).
  *
  * Writes and transactions from this process run one at a time through a queue.
  * On Turso, reads skip the queue; locally everything is queued because the
@@ -66,8 +64,6 @@ const initialise = async () => {
       migrationReport.seeded = true;
     }
   }
-  // Local runs without n8n never send the outbox, so start each run with it empty.
-  if (!remote && !syncEnabled) await client.execute('DELETE FROM sync_outbox');
 };
 
 let ready = initialise();
@@ -96,7 +92,6 @@ const execute = async (target, sql, params = []) => {
   return { insertId: Number(rs.lastInsertRowid ?? 0), affectedRows: rs.rowsAffected };
 };
 
-const isWrite = (result) => !Array.isArray(result);
 const READ_ONLY = /^\s*(SELECT|PRAGMA|EXPLAIN)\b/i;
 
 let tail = Promise.resolve();
@@ -107,17 +102,6 @@ const runExclusive = (fn) => {
   return run;
 };
 
-/** Statements issued by the sync itself: queued like any write, but they never schedule another flush. */
-const syncExecutor = {
-  query: async (sql, params = []) => {
-    await ready;
-    return !remote || !READ_ONLY.test(sql) ? runExclusive(() => execute(client, sql, params)) : execute(client, sql, params);
-  }
-};
-
-/** Runs after a committed write: send the outbox to n8n once the request is done. */
-const afterWrite = () => scheduleFlush(syncExecutor);
-
 /**
  * Executes a single statement. SELECT-like statements resolve to an array of
  * row objects; writes resolve to { insertId, affectedRows }.
@@ -126,7 +110,6 @@ export const query = async (sql, params = []) => {
   await ready;
   const run = async () => {
     const result = await execute(client, sql, params);
-    if (isWrite(result)) afterWrite();
     return result;
   };
   return remote && READ_ONLY.test(sql) ? run() : runExclusive(run);
@@ -152,7 +135,6 @@ export const withTransaction = async (callback) => {
     try {
       const result = await callback(tx);
       await transaction.commit();
-      afterWrite();
       return result;
     } catch (error) {
       await transaction.rollback().catch(() => {});
@@ -167,54 +149,11 @@ export const withTransaction = async (callback) => {
 export const defaultExecutor = { query, queryOne };
 
 // ---------------------------------------------------------------------------
-// n8n sync entry points
-// ---------------------------------------------------------------------------
-
-/** Applies one row received from n8n. */
-export const syncRowFromN8n = async (event) => {
-  try {
-    return await withTransaction((tx) => applyRow(tx, event));
-  } catch (err) {
-    // A refused delete (row still referenced) is sent back so n8n shows it again.
-    if (event.action === 'delete' && !err.statusCode) {
-      await queueRow(syncExecutor, event.table, event.id).catch(() => {});
-      scheduleFlush(syncExecutor);
-    }
-    throw err;
-  }
-};
-
-/** Sends everything due in the outbox now; returns the number of rows sent and still waiting. */
-export const flushSync = async () => {
-  // Without n8n, a local database has nobody to send to: keep the outbox from growing.
-  if (!syncEnabled && !remote) await syncExecutor.query('DELETE FROM sync_outbox');
-  const sent = await flushOutbox(syncExecutor);
-  const [{ pending }] = await syncExecutor.query('SELECT COUNT(*) AS pending FROM sync_outbox');
-  return { sent, pending: Number(pending) };
-};
-
-/** Pull mode: the oldest outbox entries as events, plus their ids for the ack. */
-export const pullSyncBatch = (limit) => pullBatch(syncExecutor, limit);
-
-/** Pull mode: removes the entries n8n has stored. */
-export const ackSyncBatch = (ids) => ackBatch(syncExecutor, ids);
-
-/** Queues every row for n8n (first fill or repair) and sends it. */
-export const pushAllRows = async () => {
-  const queued = await queueAllRows(syncExecutor);
-  const result = await flushSync();
-  return { queued, ...result };
-};
-
-export { syncIdle };
-
-// ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-/** Sends what is still queued, then closes the connection (server shutdown). */
+/** Closes the connection (server shutdown). */
 export const closeDb = async () => {
-  await syncIdle().catch(() => {});
   client.close();
 };
 
@@ -222,7 +161,6 @@ export const closeDb = async () => {
 export const resetDatabase = async () => {
   if (remote) throw new Error('Refusing to reset the hosted Turso database.');
   await ready.catch(() => {});
-  await syncIdle();
   await runExclusive(async () => {
     client.close();
     if (dbPath) for (const suffix of ['', '-wal', '-shm']) fs.rmSync(`${dbPath}${suffix}`, { force: true });

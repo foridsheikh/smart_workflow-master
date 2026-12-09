@@ -57,10 +57,6 @@ export const env = {
   // n8n external scheduler integration & deferred auto-assign policy
   // Empty = every n8n endpoint refuses secret-based calls (admins can still use their JWT).
   N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET || '',
-  N8N_DB_URL: process.env.N8N_DB_URL || '',
-  // Push mode: the backend POSTs outbox batches here. Leave unset for pull mode, where n8n
-  // reads GET /api/n8n/sync/pull and acks (needed when this server cannot reach n8n, e.g. Vercel).
-  N8N_ROW_SYNC_URL: process.env.N8N_ROW_SYNC_URL || '',
   AUTO_ASSIGN_DEFAULT_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES) || 2,
   AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES) || 5,
   AUTO_ASSIGN_MAX_BACKFIRES: Number(process.env.AUTO_ASSIGN_MAX_BACKFIRES) || 2,

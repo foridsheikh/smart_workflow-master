@@ -1,6 +1,6 @@
 # Entity Relationship Diagram (ERD) & Relational Schema
 
-> **Database Engine:** SQLite via `sql.js` (WebAssembly), persisted atomically to `backend/data/smart_workflow.db` (Schema **v8**, **19 tables**) or to n8n Data Tables (`N8N_DB_URL`) on Vercel Serverless. See [backend/src/config/schema.js](../backend/src/config/schema.js) and [docs/ai/DATABASE.md](ai/DATABASE.md).
+> **Database Engine:** SQLite via `sql.js` (WebAssembly), persisted atomically to `backend/data/smart_workflow.db` (Schema **v8**, **19 tables**) or to hosted Turso (`TURSO_DATABASE_URL`) on Vercel Serverless. See [backend/src/config/schema.js](../backend/src/config/schema.js) and [docs/ai/DATABASE.md](ai/DATABASE.md).
 
 ## System Architecture ERD (Mermaid Diagram)
 

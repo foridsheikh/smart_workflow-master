@@ -1,5 +1,4 @@
 import bcrypt from 'bcryptjs';
-import { TABLES } from './syncTables.js';
 
 /*
  * Versioned schema migrations tracked in the schema_migrations table.
@@ -422,39 +421,16 @@ const migrations = [
 ];
 
 
-// 9 — transactional outbox for the n8n mirror: triggers record every changed row
-//     in the same transaction as the change, so no event can be lost.
-migrations.push(async (db) => {
-  await db.exec(`
-    CREATE TABLE IF NOT EXISTS sync_outbox (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      tbl TEXT NOT NULL,
-      op TEXT NOT NULL CHECK (op IN ('create', 'update', 'delete')),
-      row_key TEXT NOT NULL,
-      attempts INTEGER NOT NULL DEFAULT 0,
-      next_attempt_at TEXT NULL,
-      created_at TEXT NOT NULL DEFAULT (DATETIME('now'))
-    );
-    CREATE INDEX IF NOT EXISTS idx_sync_outbox_due ON sync_outbox(next_attempt_at, id);
-  `);
-  await installSyncTriggers(db);
-});
+// 9 — formerly the outbox for the n8n Data Table mirror. The mirror is gone (n8n only runs
+//     timers and e-mail), so this step does nothing; databases already at v9 are cleaned by 10.
+migrations.push(async () => {});
 
-/** (Re)creates the outbox triggers. Call it again from any migration that adds a synced table. */
-export const installSyncTriggers = async (db) => {
-  const statements = [];
-  for (const [table, pk] of Object.entries(TABLES)) {
-    for (const [event, op, ref] of [['INSERT', 'create', 'NEW'], ['UPDATE', 'update', 'NEW'], ['DELETE', 'delete', 'OLD']]) {
-      statements.push(`DROP TRIGGER IF EXISTS sync_${table}_${op};`);
-      statements.push(`CREATE TRIGGER sync_${table}_${op} AFTER ${event} ON ${table}
-        BEGIN
-          INSERT INTO sync_outbox (tbl, op, row_key)
-          VALUES ('${table}', '${op}', json_array(${pk.map((c) => `${ref}.${c}`).join(', ')}));
-        END;`);
-    }
-  }
-  await db.exec(statements.join('\n'));
-};
+// 10 — remove the n8n mirror: its triggers and the sync_outbox table
+migrations.push(async (db) => {
+  const triggers = (await db.run("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'")).rows;
+  for (const { name } of triggers) await db.run(`DROP TRIGGER IF EXISTS "${name}"`);
+  await db.exec('DROP TABLE IF EXISTS sync_outbox;');
+});
 
 export const SCHEMA_VERSION = migrations.length;
 
