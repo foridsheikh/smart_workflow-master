@@ -20,7 +20,7 @@ if (env.TURSO_DATABASE_URL) {
     console.log(`No database file at ${file}. It will be created (schema v${SCHEMA_VERSION}, with demo data) on first start.`);
     process.exit(0);
   }
-  client = createClient({ url: `file:${file.replace(/\/g, '/')}` });
+  client = createClient({ url: `file:${file.replace(/\\/g, '/')}` });
   console.log(`Database file:   ${file}`);
 }
 
