@@ -6627,6 +6627,67 @@
         "options": {}
       },
       "alwaysOutputData": true
+    },
+    {
+      "id": "sw-109",
+      "name": "Note: E-mail",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        5600
+      ],
+      "parameters": {
+        "content": "### E-mail outbox (every 60 s)\nAsks the backend to send due e-mails: retries and anything a request could not finish.",
+        "width": 900,
+        "height": 120,
+        "color": 5
+      }
+    },
+    {
+      "id": "sw-110",
+      "name": "E-mail: every 60 seconds",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        5800
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 60
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sw-111",
+      "name": "E-mail: flush outbox",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        5800
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://smartworkflow-seven.vercel.app/api/n8n/email/flush",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "3B4XAWV6pAkkSTVo",
+          "name": "Smart Workflow Secret Header"
+        }
+      }
     }
   ],
   "connections": {
@@ -8032,6 +8093,17 @@
         [
           {
             "node": "Poll ledger: remember",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-mail: every 60 seconds": {
+      "main": [
+        [
+          {
+            "node": "E-mail: flush outbox",
             "type": "main",
             "index": 0
           }

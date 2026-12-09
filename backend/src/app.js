@@ -29,8 +29,12 @@ import { apiRateLimiter } from './middleware/rateLimiters.js';
 import { serveAvatar } from './controllers/attachmentController.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFoundHandler } from './middleware/notFoundHandler.js';
+import { startMailWorker } from './services/mailService.js';
 
 const app = express();
+
+// Serverless never runs server.js: send queued e-mail after each request instead of on a timer.
+if (env.IS_VERCEL && !isTest) startMailWorker({ poll: false });
 
 app.disable('x-powered-by');
 // One proxy hop (Vercel / a reverse proxy) so req.ip is the real client and rate limits are per user.

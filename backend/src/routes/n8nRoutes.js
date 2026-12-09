@@ -7,6 +7,7 @@ import {
   getDueTasks,
   getUpcomingTasks,
   pauseDueTask,
+  flushEmail,
   flushSync,
   ackSync,
   pullSync,
@@ -21,6 +22,7 @@ router.use(authenticateN8nOrAdmin);
 router.post('/sync-row', syncRow);
 // Safety net for a scheduler (n8n or Vercel Cron): sends anything still waiting in the outbox.
 router.post('/flush', flushSync);
+router.post('/email/flush', flushEmail);
 router.get('/sync/pull', pullSync);
 router.post('/sync/ack', ackSync);
 router.post('/auto-assign', runAutoAssignTick);

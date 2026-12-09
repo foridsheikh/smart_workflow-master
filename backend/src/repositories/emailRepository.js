@@ -109,7 +109,25 @@ export const listDue = (limit = 20, ex = defaultExecutor) =>
     [limit]
   );
 
-export const markSent = (id, transport, ex = defaultExecutor) =>
+/**
+ * Claims due rows in one atomic statement: they leave the due list for
+ * `leaseSeconds`, so parallel workers (serverless instances, n8n) never send the
+ * same message twice. A crash mid-send just lets the lease run out and retries.
+ * It is a write, so it also queues behind a transaction that is still committing.
+ */
+export const claimDue = async (limit = 20, leaseSeconds = 120, ex = defaultExecutor) =>
+  (
+    await ex.query(
+      `UPDATE email_outbox SET next_attempt_at = DATETIME('now', ?)
+       WHERE id IN (SELECT id FROM email_outbox
+                    WHERE status = 'PENDING' AND next_attempt_at <= DATETIME('now')
+                    ORDER BY id LIMIT ?)
+       RETURNING *`,
+      [`+${leaseSeconds} seconds`, limit]
+    )
+  ).sort((a, b) => a.id - b.id);
+
+export const markSent =(id, transport, ex = defaultExecutor) =>
   ex.query(
     `UPDATE email_outbox SET status = 'SENT', attempts = attempts + 1, transport = ?, last_error = NULL, sent_at = DATETIME('now')
      WHERE id = ?`,

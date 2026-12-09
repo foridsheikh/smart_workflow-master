@@ -1,7 +1,10 @@
 import { api, login, ACCOUNTS } from './helpers.js';
 import { query, queryOne, withTransaction } from '../src/config/db.js';
 import { createNotification } from '../src/repositories/notificationRepository.js';
-import { flushOutbox, MAX_ATTEMPTS } from '../src/services/mailService.js';
+import request from 'supertest';
+import app from '../src/app.js';
+import { claimDue, insertOutbox } from '../src/repositories/emailRepository.js';
+import { flushOutbox, MAX_ATTEMPTS, startMailWorker, stopMailWorker } from '../src/services/mailService.js';
 
 const BASE = {
   enabled: true,
@@ -162,6 +165,46 @@ describe('E-mail settings (super admin)', () => {
     const cleared = await api(superAdmin).delete('/settings/email/outbox?status=FAILED');
     expect(cleared.statusCode).toBe(200);
     expect((await api(superAdmin).get('/settings/email')).body.data.outbox.FAILED).toBe(0);
+  });
+
+  it('drains a large queue in one call, never sending a message twice', async () => {
+    await api(superAdmin).put('/settings/email', BASE);
+    const ids = [];
+    for (let i = 0; i < 45; i++) {
+      ids.push(await insertOutbox({ to: `bulk${i}@example.edu`, subject: 'Bulk', text: 'x', html: '<p>x</p>', eventType: 'TEST' }));
+    }
+    // Two workers at once (two serverless instances): each message is claimed once.
+    const [a, b] = await Promise.all([claimDue(30), claimDue(30)]);
+    const claimed = [...a, ...b].map((r) => r.id).filter((id) => ids.includes(id));
+    expect(new Set(claimed).size).toBe(claimed.length);
+    // Claimed rows are leased; release them, then one flush sends all 45 (batches of 20).
+    await query(`UPDATE email_outbox SET next_attempt_at = DATETIME('now', '-1 second') WHERE status = 'PENDING'`);
+    expect(await flushOutbox()).toBeGreaterThanOrEqual(45);
+    const rows = await query(`SELECT status, attempts FROM email_outbox WHERE subject = 'Bulk'`);
+    expect(rows.every((r) => r.status === 'SENT' && r.attempts === 1)).toBe(true);
+  });
+
+  it('lets n8n flush the outbox, and only with the secret', async () => {
+    await insertOutbox({ to: 'n8n-mail@example.edu', subject: 'From n8n', text: 'x', html: '<p>x</p>', eventType: 'TEST' });
+    expect((await request(app).post('/api/n8n/email/flush').set('x-n8n-secret', 'wrong')).statusCode).toBe(401);
+    const res = await request(app).post('/api/n8n/email/flush').set('x-n8n-secret', process.env.N8N_WEBHOOK_SECRET);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data).toMatchObject({ delivered: 1, PENDING: 0 });
+  });
+
+  it('sends right after the request that queued the mail, without a timer', async () => {
+    startMailWorker({ poll: false });
+    try {
+      await api(admin).post('/admin/users/4/reset-password', { newPassword: 'whatever-4' });
+      let mail;
+      for (let i = 0; i < 40 && mail?.status !== 'SENT'; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        mail = (await outboxFor(ACCOUNTS.jane)).pop();
+      }
+      expect(mail).toMatchObject({ event_type: 'PASSWORD_RESET', status: 'SENT' });
+    } finally {
+      stopMailWorker();
+    }
   });
 
   it('e-mails a rejected applicant', async () => {

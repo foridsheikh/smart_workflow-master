@@ -21,6 +21,7 @@ const MAX_DELETES = 50;
 const POLL_SECONDS = 15;
 const PULL_SECONDS = 30;
 const PULL_LIMIT = 20;
+const MAIL_SECONDS = 60;
 const LEDGER = 'sw_sync_ledger';
 const credentials = { httpHeaderAuth: { id: '3B4XAWV6pAkkSTVo', name: 'Smart Workflow Secret Header' } };
 
@@ -328,6 +329,21 @@ names.forEach((t, i) => {
   link('Write back: by table', `Write back sw_${t}`, i);
   link(`Write back sw_${t}`, 'Poll ledger: remember');
 });
+
+// --- 4. E-mail safety net -------------------------------------------------
+// Mail normally leaves right after the request that queued it; this catches retries
+// and anything a request ran out of time for (Vercel has no background timer).
+note('Note: E-mail', [0, 5600], 900, `### E-mail outbox (every ${MAIL_SECONDS} s)\nAsks the backend to send due e-mails: retries and anything a request could not finish.`);
+add(`E-mail: every ${MAIL_SECONDS} seconds`, 'scheduleTrigger', 1.2, [0, 5800], { rule: { interval: [{ field: 'seconds', secondsInterval: MAIL_SECONDS }] } });
+add(
+  'E-mail: flush outbox',
+  'httpRequest',
+  4.2,
+  [220, 5800],
+  { method: 'POST', url: `${BACKEND_URL}/api/n8n/email/flush`, authentication: 'genericCredentialType', genericAuthType: 'httpHeaderAuth', options: { timeout: 30000 } },
+  { credentials }
+);
+link(`E-mail: every ${MAIL_SECONDS} seconds`, 'E-mail: flush outbox');
 
 const workflow = {
   name: 'Smart Workflow — Database Server (Row Sync)',

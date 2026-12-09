@@ -7,6 +7,8 @@ import * as taskService from '../services/taskService.js';
 import { notifyAutoAssignScheduled } from '../services/autoAssignNotifier.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { fromSqlDateTime } from '../utils/dates.js';
+import * as emailRepository from '../repositories/emailRepository.js';
+import { flushOutbox as flushMail } from '../services/mailService.js';
 import { badRequest, parseId, unauthorized } from '../utils/errors.js';
 import { n8nAssignTaskSchema, n8nDeferTaskSchema, n8nPauseTaskSchema } from '../validators/schemas.js';
 
@@ -152,6 +154,12 @@ export const syncRow = asyncHandler(async (req, res) => {
 /** Sends pending outbox rows to n8n now. */
 export const flushSync = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: await flushOutbox() });
+});
+
+/** Safety net for serverless: n8n calls this every minute to send retries and anything left over. */
+export const flushEmail = asyncHandler(async (req, res) => {
+  const delivered = await flushMail();
+  res.status(200).json({ success: true, data: { delivered, ...(await emailRepository.countByStatus()) } });
 });
 
 /** Pull mode: n8n reads the next outbox batch (nothing is removed until it acks). */
