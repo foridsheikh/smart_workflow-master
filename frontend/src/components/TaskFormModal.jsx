@@ -206,8 +206,8 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
                   <Timer className="size-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">Auto-assign Timer (স্বয়ংক্রিয় অ্যাসাইন টাইম)</p>
-                  <p className="text-xs text-slate-500">নির্দিষ্ট মিনিট পর স্বয়ংক্রিয়ভাবে বেস্ট কর্মীর কাছে অ্যাসাইন হবে</p>
+                  <p className="text-sm font-semibold text-slate-900">Auto-assign Timer</p>
+                  <p className="text-xs text-slate-500">Automatically assigns this task to the best-matched employee after the set delay</p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -242,23 +242,23 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
                   type="number"
                   min="1"
                   max="10080"
-                  placeholder="বা কাস্টম মিনিট দিন (e.g. 5)"
+                  placeholder="Or enter custom minutes (e.g. 5)"
                   value={form.autoAssignDelayMinutes || ''}
                   onChange={(e) => setForm({ ...form, autoAssignDelayMinutes: e.target.value })}
                   className="max-w-xs text-sm"
                 />
-                <span className="text-xs text-slate-600 font-medium">মিনিট পর অটো-অ্যাসাইন হবে</span>
+                <span className="text-xs text-slate-600 font-medium">minutes until auto-assign</span>
               </div>
               {form.autoAssignDelayMinutes && Number(form.autoAssignDelayMinutes) > 0 ? (
                 <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-indigo-50 p-2.5 text-xs text-indigo-900 border border-indigo-200/60">
                   <Sparkles className="size-4 shrink-0 text-indigo-600 mt-0.5" />
                   <p>
-                    টাস্কটি প্রথমে <strong>Unassigned (Pending)</strong> হিসেবে তৈরি হবে। ঠিক <strong>{form.autoAssignDelayMinutes} মিনিট পর</strong> n8n শিডিউলার এআই ইঞ্জিন দিয়ে এনালাইজ করবে; উপযুক্ত কাউকে না পেলে সর্বোচ্চ ২ বার ৫ মিনিট করে অপেক্ষা (backfire) করে ৩য় বারে অ্যাসাইন বা ম্যানুয়াল পজ করবে।
+                    The task is initially created as <strong>Unassigned (Pending)</strong>. After <strong>{form.autoAssignDelayMinutes} {Number(form.autoAssignDelayMinutes) === 1 ? 'minute' : 'minutes'}</strong>, the n8n scheduler analyzes candidates using the allocation engine; if no ideal match is available, it defers up to 2 times (5 minutes each) before making a final assignment or pausing for manual review.
                   </p>
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-slate-500">
-                  টাইমার সেট না করলে টাস্কটি আন-অ্যাসাইনড থাকবে, যা আপনি পরে ম্যানুয়ালি বা টাইমার দিয়ে অ্যাসাইন করতে পারবেন।
+                  Without a timer, the task stays unassigned. You can assign it manually or set a timer later.
                 </p>
               )}
             </div>
