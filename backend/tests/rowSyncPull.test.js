@@ -17,8 +17,10 @@ it('leases a batch, hands it out again only after the lease ends, and removes ac
 
   const first = (await pull()).body.data;
   expect(first.events).toEqual([expect.objectContaining({ table: 'skills', action: 'update', id: '1', data: expect.objectContaining({ name: 'Pulled Skill' }) })]);
-  // Leased: an overlapping pull gets nothing from this batch.
+  // One batch in flight: while it is leased, even new changes wait.
+  await db.query("UPDATE skills SET name = 'Second change' WHERE id = 2");
   expect((await pull()).body.data.ids).toEqual([]);
+  await db.query('DELETE FROM sync_outbox WHERE id NOT IN (' + first.ids.join(',') + ')');
   // No ack before the lease ends (n8n failed mid-write): the same batch comes back.
   await db.query("UPDATE sync_outbox SET next_attempt_at = DATETIME('now', '-1 second')");
   expect((await pull()).body.data.ids).toEqual(first.ids);

@@ -20,7 +20,7 @@ const BACKEND_URL = 'https://smartworkflow-seven.vercel.app';
 const MAX_DELETES = 50;
 const POLL_SECONDS = 15;
 const PULL_SECONDS = 30;
-const PULL_LIMIT = 50;
+const PULL_LIMIT = 20;
 const LEDGER = 'sw_sync_ledger';
 const credentials = { httpHeaderAuth: { id: '3B4XAWV6pAkkSTVo', name: 'Smart Workflow Secret Header' } };
 

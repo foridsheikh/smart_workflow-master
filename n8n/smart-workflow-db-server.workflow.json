@@ -1196,7 +1196,7 @@
         1000
       ],
       "parameters": {
-        "content": "### Backend → n8n (pull, every 30 s)\nReads up to 50 outbox entries, writes them through the same nodes as the webhook, then acks their ids. The ack branch sits lower, so it runs only after every write succeeded; a failure leaves the batch to be pulled again.",
+        "content": "### Backend → n8n (pull, every 30 s)\nReads up to 20 outbox entries, writes them through the same nodes as the webhook, then acks their ids. The ack branch sits lower, so it runs only after every write succeeded; a failure leaves the batch to be pulled again.",
         "width": 900,
         "height": 120,
         "color": 5
@@ -1233,7 +1233,7 @@
       ],
       "parameters": {
         "method": "GET",
-        "url": "https://smartworkflow-seven.vercel.app/api/n8n/sync/pull?limit=50",
+        "url": "https://smartworkflow-seven.vercel.app/api/n8n/sync/pull?limit=20",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {

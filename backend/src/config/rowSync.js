@@ -187,10 +187,12 @@ export const syncIdle = async () => {
  * Pull mode, for when this server cannot reach n8n: n8n reads a batch, writes it
  * to its Data Tables, then acknowledges the outbox ids. Nothing is deleted before
  * the ack, so a failed run receives the batch again (writes are upserts).
- * Each pull leases its entries for PULL_LEASE_SECONDS in one atomic statement, so
- * overlapping runs get different batches; unacked entries come back when the lease ends.
+ * Each pull leases its entries for PULL_LEASE_SECONDS in one atomic statement, and
+ * hands out nothing while an earlier batch is still leased: one batch is in flight at a
+ * time, so overlapping n8n runs never write the same row concurrently (that duplicates
+ * Data Table rows). Unacked entries come back when the lease ends.
  */
-const PULL_LEASE_SECONDS = 90;
+const PULL_LEASE_SECONDS = 300;
 export const pullBatch = async (ex, limit = BATCH_SIZE) => {
   const entries = (
     await ex.query(
@@ -198,6 +200,7 @@ export const pullBatch = async (ex, limit = BATCH_SIZE) => {
        WHERE id IN (SELECT id FROM sync_outbox
                     WHERE next_attempt_at IS NULL OR next_attempt_at <= DATETIME('now')
                     ORDER BY id LIMIT ?)
+         AND NOT EXISTS (SELECT 1 FROM sync_outbox WHERE next_attempt_at > DATETIME('now'))
        RETURNING id, tbl, op, row_key`,
       [`+${PULL_LEASE_SECONDS} seconds`, limit]
     )
