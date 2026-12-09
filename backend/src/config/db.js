@@ -106,13 +106,25 @@ const runExclusive = (fn) => {
  * Executes a single statement. SELECT-like statements resolve to an array of
  * row objects; writes resolve to { insertId, affectedRows }.
  */
+/** Network hiccups between Vercel and Turso; a SQL error is never retried. */
+const TRANSIENT = /fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket|network|STREAM|\b50[234]\b/i;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Reads on Turso are safe to repeat, so a blip costs a short wait instead of a 500. */
+const readWithRetry = async (sql, params) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await execute(client, sql, params);
+    } catch (err) {
+      if (attempt >= 3 || !TRANSIENT.test(String(err?.message || err))) throw err;
+      await sleep(250 * attempt);
+    }
+  }
+};
+
 export const query = async (sql, params = []) => {
   await ready;
-  const run = async () => {
-    const result = await execute(client, sql, params);
-    return result;
-  };
-  return remote && READ_ONLY.test(sql) ? run() : runExclusive(run);
+  return remote && READ_ONLY.test(sql) ? readWithRetry(sql, params) : runExclusive(() => execute(client, sql, params));
 };
 
 export const queryOne = async (sql, params = []) => {
