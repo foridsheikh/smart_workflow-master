@@ -54,18 +54,13 @@ export const env = {
   // Background e-mail worker (disabled on test and serverless; outbox is still drained on demand).
   EMAIL_WORKER: process.env.EMAIL_WORKER !== 'off' && NODE_ENV !== 'test' && !IS_VERCEL,
   PASSWORD_RESET_TTL_MINUTES: Number(process.env.PASSWORD_RESET_TTL_MINUTES) || 30,
-  // n8n external scheduler integration & deferred auto-assign policy
-  // Empty = every n8n endpoint refuses secret-based calls (admins can still use their JWT).
-  N8N_WEBHOOK_SECRET: process.env.N8N_WEBHOOK_SECRET || '',
+  // Deferred auto-assign policy
   AUTO_ASSIGN_DEFAULT_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES) || 2,
   AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES: Number(process.env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES) || 5,
   AUTO_ASSIGN_MAX_BACKFIRES: Number(process.env.AUTO_ASSIGN_MAX_BACKFIRES) || 2,
   AUTO_ASSIGN_MIN_IDEAL_SCORE: Number(process.env.AUTO_ASSIGN_MIN_IDEAL_SCORE) || 70,
   // Page reads assign tasks overdue by at least this long (0 = as soon as they are due).
   AUTO_ASSIGN_FALLBACK_GRACE_SECONDS: Math.max(0, Number(process.env.AUTO_ASSIGN_FALLBACK_GRACE_SECONDS) || 0),
-  // Optional push to n8n when a timer is set. Leave unset when this server cannot reach n8n:
-  // n8n then finds timers itself via GET /api/n8n/auto-assign/upcoming.
-  N8N_AUTO_ASSIGN_WEBHOOK_URL: NODE_ENV === 'test' ? '' : process.env.N8N_AUTO_ASSIGN_WEBHOOK_URL || '',
   ALLOWED_ORIGINS: [
     ...(process.env.ALLOWED_ORIGINS
       ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)

@@ -111,7 +111,7 @@ export const listDue = (limit = 20, ex = defaultExecutor) =>
 
 /**
  * Claims due rows in one atomic statement: they leave the due list for
- * `leaseSeconds`, so parallel workers (serverless instances, n8n) never send the
+ * `leaseSeconds`, so parallel workers (serverless instances) never send the
  * same message twice. A crash mid-send just lets the lease run out and retries.
  * It is a write, so it also queues behind a transaction that is still committing.
  */

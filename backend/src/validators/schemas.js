@@ -260,20 +260,6 @@ export const autoAssignQueueSchema = z.object({
   delayMinutes: z.coerce.number().int().min(1, 'Delay must be at least 1 minute').max(10080, 'Delay cannot exceed 7 days').optional()
 });
 
-export const n8nAssignTaskSchema = z.object({
-  employeeId: optionalId('Employee'),
-  finalAttempt: z.boolean().optional().default(false)
-});
-
-export const n8nDeferTaskSchema = z.object({
-  reason: z.string().trim().max(500).optional(),
-  delayMinutes: z.coerce.number().int().min(1).max(10080).optional()
-});
-
-export const n8nPauseTaskSchema = z.object({
-  reason: z.string().trim().max(500).optional()
-});
-
 export const workLogSchema = z.object({
   workDate: dateOnly('Work date'),
   hoursWorked: z.coerce.number().positive('Hours worked must be greater than 0').max(24, 'Hours worked cannot exceed 24'),

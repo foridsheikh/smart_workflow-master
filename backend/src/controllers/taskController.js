@@ -3,7 +3,7 @@ import { parseId } from '../utils/errors.js';
 import * as taskRepository from '../repositories/taskRepository.js';
 import * as taskService from '../services/taskService.js';
 import * as allocationEngine from '../services/allocationEngine.js';
-import { notifyAutoAssignScheduled } from '../services/autoAssignNotifier.js';
+import { runDueJobs } from '../services/scheduler.js';
 import {
   taskSchema,
   taskUpdateSchema,
@@ -20,20 +20,19 @@ export const getTasks = asyncHandler(async (req, res) => {
   const filters = taskListQuery.parse(req.query);
   // Employees are always scoped to their own assignments, regardless of query string.
   if (!req.user.isAdmin) filters.employeeId = req.user.employeeId ?? -1;
-  await taskService.runAutoAssignFallback();
+  await runDueJobs();
   res.status(200).json({ success: true, data: await taskRepository.getAllTasks(filters) });
 });
 
 export const getTaskById = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id, 'task id');
-  await taskService.runAutoAssignFallback();
+  await runDueJobs();
   res.status(200).json({ success: true, data: await taskService.getTaskDetail(id, req.user) });
 });
 
 export const createTask = asyncHandler(async (req, res) => {
   const data = taskSchema.parse(req.body);
   const task = await taskService.createTask(data, req.user);
-  await notifyAutoAssignScheduled(task.id);
   res.status(201).json({ success: true, message: 'Task created', data: task });
 });
 
@@ -41,7 +40,6 @@ export const updateTask = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id, 'task id');
   const data = taskUpdateSchema.parse(req.body);
   const task = await taskService.updateTask(id, data, req.user);
-  await notifyAutoAssignScheduled(id);
   res.status(200).json({ success: true, message: 'Task updated', data: task });
 });
 
@@ -88,7 +86,6 @@ export const autoAssignTask = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id, 'task id');
   const { delayMinutes } = autoAssignQueueSchema.parse(req.body || {});
   const result = await taskService.autoAssignTask(id, req.user, { delayMinutes });
-  await notifyAutoAssignScheduled(id);
   res.status(202).json({
     success: true,
     message: `Auto-assignment queued for ${result.delayMinutes} minute(s) from now`,
@@ -100,7 +97,6 @@ export const scheduleAutoAssign = asyncHandler(async (req, res) => {
   const id = parseId(req.params.id, 'task id');
   const data = scheduleAutoAssignSchema.parse(req.body);
   const task = await taskService.scheduleTaskAutoAssign(id, data, req.user);
-  await notifyAutoAssignScheduled(id);
   res.status(200).json({ success: true, message: 'Auto-assignment scheduled successfully', data: task });
 });
 

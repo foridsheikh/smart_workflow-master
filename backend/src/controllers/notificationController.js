@@ -2,8 +2,10 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { notFound, parseId } from '../utils/errors.js';
 import * as notificationRepository from '../repositories/notificationRepository.js';
 import { notificationQuery } from '../validators/schemas.js';
+import { runDueJobs } from '../services/scheduler.js';
 
 export const listNotifications = asyncHandler(async (req, res) => {
+  await runDueJobs();
   const options = notificationQuery.parse(req.query);
   const [items, unreadCount] = await Promise.all([
     notificationRepository.listForUser(req.user.id, options),

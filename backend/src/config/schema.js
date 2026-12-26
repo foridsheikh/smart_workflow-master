@@ -400,7 +400,7 @@ const migrations = [
     }
   },
 
-  // 8 — deferred auto-assign retry/backfire tracking for n8n-driven allocation
+  // 8 — deferred auto-assign retry/backfire tracking for deferred allocation
   async (db) => {
     const taskColumns = await db.columns('tasks');
     if (!taskColumns.includes('auto_assign_attempts')) {
@@ -421,11 +421,10 @@ const migrations = [
 ];
 
 
-// 9 — formerly the outbox for the n8n Data Table mirror. The mirror is gone (n8n only runs
-//     timers and e-mail), so this step does nothing; databases already at v9 are cleaned by 10.
+// 9 — retired: a no-op kept so version numbers stay stable; 10 cleans databases already at v9.
 migrations.push(async () => {});
 
-// 10 — remove the n8n mirror: its triggers and the sync_outbox table
+// 10 — remove the old external mirror: its triggers and the sync_outbox table
 migrations.push(async (db) => {
   const triggers = (await db.run("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync\\_%' ESCAPE '\\'")).rows;
   for (const { name } of triggers) await db.run(`DROP TRIGGER IF EXISTS "${name}"`);

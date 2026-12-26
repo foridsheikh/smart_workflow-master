@@ -87,7 +87,7 @@ export function AutoAssignBadge({ autoAssignAt, autoAssignAttempts = 0, autoAssi
     >
       <Timer className="size-3" />
       {isExpired
-        ? 'Waiting for n8n check…'
+        ? 'Due · assigning…'
         : `Auto-assign in ${formatted}${autoAssignAttempts > 0 ? ` (Retry ${autoAssignAttempts}/2)` : ''}`}
     </span>
   )
@@ -107,13 +107,12 @@ export function AutoAssignBanner({ task, onUpdated }) {
 
   const { isExpired, formatted } = useRemainingTime(task.auto_assign_at, () => {
     // At 0 the read itself triggers the backend fallback, so refresh right away,
-    // then once more in case n8n's exact-time run landed a moment later.
+    // then once more in case another request is still finishing it.
     refreshAll()
     setTimeout(refreshAll, 2000)
   })
 
-  // n8n polls every 2 minutes, so keep refreshing while the task is overdue.
-  // Each refresh also lets the backend fallback assign it if n8n missed it.
+  // Keep refreshing while the task is overdue; each read runs due timers on the backend.
   const waiting = isExpired && task.status === 'PENDING' && !task.assigned_employee_id && !task.auto_assign_paused
   useEffect(() => {
     if (!waiting) return undefined
@@ -207,9 +206,9 @@ export function AutoAssignBanner({ task, onUpdated }) {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold tracking-wide uppercase text-indigo-700">Scheduled Auto-Assignment (n8n)</span>
+                <span className="text-xs font-bold tracking-wide uppercase text-indigo-700">Scheduled Auto-Assignment</span>
                 <span className="inline-flex items-center rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">
-                  {isExpired ? 'Due — waiting for n8n poke…' : `Remaining: ${formatted}`}
+                  {isExpired ? 'Due · assigning…' : `Remaining: ${formatted}`}
                 </span>
                 {attempts > 0 && (
                   <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
@@ -218,7 +217,7 @@ export function AutoAssignBanner({ task, onUpdated }) {
                 )}
               </div>
               <p className="mt-1 text-sm text-slate-700">
-                At <strong>{formatDateTime(task.auto_assign_at)}</strong>, n8n&apos;s periodic check will evaluate candidates. If no ideal match is free, it defers 5m (max 2 backfires) before final assignment or manual pause.
+                At <strong>{formatDateTime(task.auto_assign_at)}</strong>, candidates are evaluated. If no ideal match is free, it defers 5m (max 2 backfires) before final assignment or manual pause.
               </p>
               {task.auto_assign_last_reason && (
                 <p className="mt-1 text-xs font-medium text-amber-700">
@@ -296,7 +295,7 @@ export function ScheduleAutoAssignModal({ taskId, open, onClose, onScheduled }) 
       open
       onClose={onClose}
       title="Set Auto-assign Timer"
-      description="Choose how many minutes from now n8n should evaluate candidates (with up to 2 backfire retries)."
+      description="Choose how many minutes from now candidates should be evaluated (with up to 2 backfire retries)."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -354,7 +353,7 @@ export function ScheduleAutoAssignModal({ taskId, open, onClose, onScheduled }) 
         </Field>
 
         <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 border border-slate-200">
-          After <strong>{delay || 0} minute(s)</strong>, the n8n scheduler checks candidate scores (40% skill, 25% workload, 20% availability, 15% deadline). If nobody ideal is free, it defers <strong>5 minutes</strong> (up to 2 backfires); on the 3rd check it assigns the best eligible person or pauses for manual handling.
+          After <strong>{delay || 0} minute(s)</strong>, the system checks candidate scores (40% skill, 25% workload, 20% availability, 15% deadline). If nobody ideal is free, it defers <strong>5 minutes</strong> (up to 2 backfires); on the 3rd check it assigns the best eligible person or pauses for manual handling.
         </div>
       </form>
     </Modal>

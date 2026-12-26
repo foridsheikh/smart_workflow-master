@@ -22,7 +22,7 @@ const POLL_MS = 15_000;
 // Parallel SMTP connections (Gmail allows a few); each one is reused for many messages.
 const CONNECTIONS = 3;
 // Stop claiming new batches after this long: Vercel ends a function at 30 s.
-// Whatever is left goes out on the next event, click or n8n call.
+// Whatever is left goes out on the next event, click or scheduler run.
 const TIME_BUDGET_MS = 18_000;
 const LEASE_SECONDS = 120;
 
@@ -169,7 +169,7 @@ export const scheduleMailFlush = () => {
 
 /**
  * Starts delivery: every enqueue triggers a flush. `poll` adds a retry timer for
- * long-running servers; serverless has no timer, so n8n calls /api/n8n/email/flush instead.
+ * long-running servers; serverless has no timer, so services/scheduler.js triggers retries from requests.
  */
 export const startMailWorker = ({ poll = true } = {}) => {
   if (unsubscribe) return;

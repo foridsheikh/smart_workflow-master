@@ -6,6 +6,7 @@ import app from './app.js';
 import { env } from './config/env.js';
 import { closeDb } from './config/db.js';
 import { startMailWorker, stopMailWorker } from './services/mailService.js';
+import { startScheduler, stopScheduler } from './services/scheduler.js';
 
 const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log('=======================================================');
@@ -15,6 +16,7 @@ const server = app.listen(env.PORT, '0.0.0.0', () => {
   console.log('  Crafted by Md Forid Sheikh · https://github.com/forid0000');
   console.log('=======================================================');
   if (env.EMAIL_WORKER) startMailWorker();
+  startScheduler();
 });
 
 server.on('error', (err) => {
@@ -29,6 +31,7 @@ server.on('error', (err) => {
 const shutdown = (signal) => {
   console.log(`${signal} received: shutting down.`);
   stopMailWorker();
+  stopScheduler();
   server.close(() => closeDb().finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 3000).unref();
 };

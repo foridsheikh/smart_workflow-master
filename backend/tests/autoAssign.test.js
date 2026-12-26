@@ -1,43 +1,24 @@
-import request from 'supertest';
 import { query, resetDatabase } from '../src/config/db.js';
-import { env } from '../src/config/env.js';
 import * as taskRepository from '../src/repositories/taskRepository.js';
 import * as taskService from '../src/services/taskService.js';
 import { toSqlDateTime } from '../src/utils/dates.js';
-import { ACCOUNTS, api, app, login } from './helpers.js';
+import { ACCOUNTS, api, login } from './helpers.js';
 
-describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
+describe('Deferred Auto-Assignment & Backfire Policy', () => {
   beforeEach(() => resetDatabase());
 
   const adminUser = { id: 2, fullName: 'System Administrator', isAdmin: true };
   const pastTime = () => toSqlDateTime(new Date(Date.now() - 5000));
-  const pokeN8n = () => request(app).post('/api/n8n/auto-assign').set('x-n8n-secret', env.N8N_WEBHOOK_SECRET);
-
-  it('requires valid x-n8n-secret or admin JWT on /api/n8n routes', async () => {
-    const noAuth = await request(app).post('/api/n8n/auto-assign');
-    expect(noAuth.statusCode).toBe(401);
-
-    const badSecret = await request(app).post('/api/n8n/auto-assign').set('x-n8n-secret', 'wrong-secret');
-    expect(badSecret.statusCode).toBe(401);
-
-    const john = await login(ACCOUNTS.john);
-    const empAttempt = await api(john).post('/n8n/auto-assign');
-    expect(empAttempt.statusCode).toBe(403);
-
-    const okSecret = await pokeN8n();
-    expect(okSecret.statusCode).toBe(200);
-    expect(okSecret.body.success).toBe(true);
-    expect(okSecret.body.data.processedCount).toBe(0);
-
-    const statusRes = await request(app).get('/api/n8n/auto-assign/status').set('x-n8n-secret', env.N8N_WEBHOOK_SECRET);
-    expect(statusRes.statusCode).toBe(200);
-    expect(statusRes.body.data.policy).toMatchObject({
-      defaultDelayMinutes: 2,
-      backfireDelayMinutes: 5,
-      maxBackfires: 2,
-      minIdealScore: 70
-    });
-  });
+  // Shape the engine's results like a summary so each check reads in one line.
+  const runTimers = async () => {
+    const results = await taskService.processDueAutoAssignments();
+    const count = (outcome) => results.filter((r) => r.outcome === outcome).length;
+    return {
+      processedCount: results.length,
+      summary: { assigned: count('ASSIGNED'), deferred: count('DEFERRED'), paused: count('PAUSED_FOR_MANUAL') },
+      results
+    };
+  };
 
   it('queues auto-assign with default 2-minute delay instead of assigning immediately', async () => {
     const admin = await login(ACCOUNTS.admin);
@@ -59,16 +40,15 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
     expect(queued.body.data.task.assigned_employee_id).toBeNull();
     expect(queued.body.data.task.auto_assign_at).not.toBeNull();
 
-    // Poking n8n before the 2 minutes expire must NOT assign it yet
-    const earlyPoke = await pokeN8n();
-    expect(earlyPoke.statusCode).toBe(200);
-    expect(earlyPoke.body.data.processedCount).toBe(0);
+    // A run before the 2 minutes expire must NOT assign it yet
+    const earlyPoke = await runTimers();
+    expect(earlyPoke.processedCount).toBe(0);
 
     const stillPending = await taskRepository.getTaskById(taskId);
     expect(stillPending.status).toBe('PENDING');
   });
 
-  it('assigns immediately on first n8n poke when an ideal match is available', async () => {
+  it('assigns immediately on the first run when an ideal match is available', async () => {
     const deadline = toSqlDateTime(new Date(Date.now() + 7 * 86400000));
     // Skill 9 (QA): Rahim Uddin has EXPERT and light workload
     const task = await taskService.createTask(
@@ -86,10 +66,9 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
 
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), task.id]);
 
-    const poke = await pokeN8n();
-    expect(poke.statusCode).toBe(200);
-    expect(poke.body.data.summary.assigned).toBe(1);
-    expect(poke.body.data.results[0]).toMatchObject({
+    const poke = await runTimers();
+    expect(poke.summary.assigned).toBe(1);
+    expect(poke.results[0]).toMatchObject({
       taskId: task.id,
       outcome: 'ASSIGNED',
       attempt: 1,
@@ -135,9 +114,9 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
 
     // Check #1 (attempt 0 -> backfire #1)
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), target.id]);
-    const poke1 = await pokeN8n();
-    expect(poke1.body.data.summary.deferred).toBe(1);
-    expect(poke1.body.data.results[0]).toMatchObject({
+    const poke1 = await runTimers();
+    expect(poke1.summary.deferred).toBe(1);
+    expect(poke1.results[0]).toMatchObject({
       taskId: target.id,
       outcome: 'DEFERRED',
       attempt: 1,
@@ -152,9 +131,9 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
 
     // Check #2 (attempt 1 -> backfire #2)
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), target.id]);
-    const poke2 = await pokeN8n();
-    expect(poke2.body.data.summary.deferred).toBe(1);
-    expect(poke2.body.data.results[0]).toMatchObject({
+    const poke2 = await runTimers();
+    expect(poke2.summary.deferred).toBe(1);
+    expect(poke2.results[0]).toMatchObject({
       taskId: target.id,
       outcome: 'DEFERRED',
       attempt: 2,
@@ -167,9 +146,9 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
 
     // Check #3 (after 2 backfires -> MUST assign eligible candidate even though overloaded)
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), target.id]);
-    const poke3 = await pokeN8n();
-    expect(poke3.body.data.summary.assigned).toBe(1);
-    expect(poke3.body.data.results[0]).toMatchObject({
+    const poke3 = await runTimers();
+    expect(poke3.summary.assigned).toBe(1);
+    expect(poke3.results[0]).toMatchObject({
       taskId: target.id,
       outcome: 'ASSIGNED',
       attempt: 3,
@@ -205,19 +184,19 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
 
     // Check #1 -> backfire #1
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), task.id]);
-    const poke1 = await pokeN8n();
-    expect(poke1.body.data.results[0].outcome).toBe('DEFERRED');
+    const poke1 = await runTimers();
+    expect(poke1.results[0].outcome).toBe('DEFERRED');
 
     // Check #2 -> backfire #2
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), task.id]);
-    const poke2 = await pokeN8n();
-    expect(poke2.body.data.results[0].outcome).toBe('DEFERRED');
+    const poke2 = await runTimers();
+    expect(poke2.results[0].outcome).toBe('DEFERRED');
 
     // Check #3 -> paused for manual handling
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), task.id]);
-    const poke3 = await pokeN8n();
-    expect(poke3.body.data.summary.paused).toBe(1);
-    expect(poke3.body.data.results[0]).toMatchObject({
+    const poke3 = await runTimers();
+    expect(poke3.summary.paused).toBe(1);
+    expect(poke3.results[0]).toMatchObject({
       taskId: task.id,
       outcome: 'PAUSED_FOR_MANUAL',
       attempt: 3
@@ -230,9 +209,9 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
     expect(updated.auto_assign_paused).toBe(1);
     expect(updated.auto_assign_last_reason).toContain('no eligible candidates');
 
-    // Subsequent n8n pokes ignore paused tasks
-    const poke4 = await pokeN8n();
-    expect(poke4.body.data.processedCount).toBe(0);
+    // Later runs ignore paused tasks
+    const poke4 = await runTimers();
+    expect(poke4.processedCount).toBe(0);
 
     const history = await taskRepository.getHistory(task.id);
     expect(history.some((h) => h.action === 'AUTO_ASSIGN_PAUSED')).toBe(true);
@@ -264,11 +243,12 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
     expect(history.some((h) => h.action === 'AUTO_ASSIGN_CANCELLED')).toBe(true);
   });
 
-  it('supports granular n8n due/assign/defer/pause endpoints for visual n8n branching', async () => {
+  it('runs a due timer from the notification poll, with no external scheduler', async () => {
+    const admin = await login(ACCOUNTS.admin);
     const deadline = toSqlDateTime(new Date(Date.now() + 7 * 86400000));
     const task = await taskService.createTask(
       {
-        title: 'Granular n8n branch test',
+        title: 'Poll-triggered task',
         projectId: 3,
         priority: 'HIGH',
         estimatedHours: 3,
@@ -280,27 +260,38 @@ describe('n8n Deferred Auto-Assignment & Backfire Policy', () => {
     );
     await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), task.id]);
 
-    const dueRes = await request(app).get('/api/n8n/auto-assign/due').set('x-n8n-secret', env.N8N_WEBHOOK_SECRET);
-    expect(dueRes.statusCode).toBe(200);
-    expect(dueRes.body.data.dueCount).toBe(1);
-    expect(dueRes.body.data.items[0]).toMatchObject({
-      taskId: task.id,
-      isIdealMatch: true,
-      canBackfire: true
-    });
+    expect((await api(admin).get('/notifications')).statusCode).toBe(200);
+    expect((await taskRepository.getTaskById(task.id)).status).toBe('ASSIGNED');
+  });
 
-    const deferRes = await request(app)
-      .post(`/api/n8n/tasks/${task.id}/defer`)
-      .set('x-n8n-secret', env.N8N_WEBHOOK_SECRET)
-      .send({ reason: 'Waiting for candidate capacity' });
-    expect(deferRes.statusCode).toBe(200);
-    expect(deferRes.body.data.backfireCount).toBe(1);
+  it('keeps the timer after a momentary database error and assigns on the next run', async () => {
+    const deadline = toSqlDateTime(new Date(Date.now() + 7 * 86400000));
+    const task = await taskService.createTask(
+      {
+        title: 'Survives a database blip',
+        projectId: 3,
+        priority: 'HIGH',
+        estimatedHours: 3,
+        deadline,
+        requiredSkills: [{ skillId: 9, minProficiencyLevel: 'ADVANCED' }],
+        autoAssignDelayMinutes: 2
+      },
+      adminUser
+    );
+    await query('UPDATE tasks SET auto_assign_at = ? WHERE id = ?', [pastTime(), task.id]);
 
-    const assignRes = await request(app)
-      .post(`/api/n8n/tasks/${task.id}/assign`)
-      .set('x-n8n-secret', env.N8N_WEBHOOK_SECRET)
-      .send({ employeeId: dueRes.body.data.items[0].bestCandidate.employeeId });
-    expect(assignRes.statusCode).toBe(200);
-    expect(assignRes.body.data.outcome).toBe('ASSIGNED');
+    // Fail the assignment write the way a lock would: not a business-rule error.
+    await query("CREATE TRIGGER test_blip BEFORE INSERT ON task_assignments BEGIN SELECT RAISE(ABORT, 'database is locked'); END");
+    try {
+      expect((await runTimers()).processedCount).toBe(0);
+    } finally {
+      await query('DROP TRIGGER test_blip');
+    }
+
+    const kept = await taskRepository.getTaskById(task.id);
+    expect(kept.auto_assign_paused).toBe(0);
+    expect(kept.auto_assign_at).not.toBeNull();
+
+    expect((await runTimers()).summary.assigned).toBe(1);
   });
 });

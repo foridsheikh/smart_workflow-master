@@ -74,7 +74,7 @@ All foreign keys are enforced (`PRAGMA foreign_keys = ON`). Deleting a task casc
 | 5 | `tasks.auto_assign_at` + partial index `idx_tasks_auto_assign` for scheduled background auto-assignment |
 | 6 | `projects.client_name`, `tasks.points`, `employee_points`, plus backfill of completion points |
 | 7 | Removes payroll tables (`salary_payments`, `payroll_settings`) and payroll columns from `employees` |
-| 8 | Adds `tasks.auto_assign_attempts`, `tasks.auto_assign_paused`, `tasks.auto_assign_last_reason` for n8n deferred auto-assign & 2-backfire tracking |
+| 8 | Adds `tasks.auto_assign_attempts`, `tasks.auto_assign_paused`, `tasks.auto_assign_last_reason` for deferred auto-assign & 2-backfire tracking |
 
 **Adding a change:** append a new function to `migrations`, never edit a released one. `GET /api/health` reports `schemaVersion`.
 

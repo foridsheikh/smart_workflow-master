@@ -253,7 +253,7 @@ function TaskForm({ onClose, task, defaultProjectId, onSaved }) {
                 <div className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-indigo-50 p-2.5 text-xs text-indigo-900 border border-indigo-200/60">
                   <Sparkles className="size-4 shrink-0 text-indigo-600 mt-0.5" />
                   <p>
-                    The task is initially created as <strong>Unassigned (Pending)</strong>. After <strong>{form.autoAssignDelayMinutes} {Number(form.autoAssignDelayMinutes) === 1 ? 'minute' : 'minutes'}</strong>, the n8n scheduler analyzes candidates using the allocation engine; if no ideal match is available, it defers up to 2 times (5 minutes each) before making a final assignment or pausing for manual review.
+                    The task is initially created as <strong>Unassigned (Pending)</strong>. After <strong>{form.autoAssignDelayMinutes} {Number(form.autoAssignDelayMinutes) === 1 ? 'minute' : 'minutes'}</strong>, the system analyzes candidates using the allocation engine; if no ideal match is available, it defers up to 2 times (5 minutes each) before making a final assignment or pausing for manual review.
                   </p>
                 </div>
               ) : (

@@ -9,7 +9,7 @@ import * as workLogRepository from '../repositories/workLogRepository.js';
 import * as rankingRepository from '../repositories/rankingRepository.js';
 import { env } from '../config/env.js';
 import { calculateTaskRecommendations } from './allocationEngine.js';
-import { badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
 import { toSqlDate, toSqlDateTime, fromSqlDateTime } from '../utils/dates.js';
 import * as attachmentRepository from '../repositories/attachmentRepository.js';
 import { UPLOAD_KINDS, removeUploadedFile } from '../middleware/upload.js';
@@ -379,8 +379,7 @@ export const unassignTask = (taskId, reason, adminUser) =>
 
 /**
  * Queues a task for deferred auto-assignment instead of assigning immediately.
- * Actual candidate evaluation and assignment happen when the n8n scheduler
- * triggers POST /api/n8n/auto-assign once the delay has elapsed.
+ * Candidates are evaluated once the delay has elapsed (see services/scheduler.js).
  */
 export const autoAssignTask = async (taskId, adminUser, { delayMinutes } = {}) => {
   const effectiveDelay = delayMinutes ?? env.AUTO_ASSIGN_DEFAULT_DELAY_MINUTES;
@@ -530,97 +529,10 @@ const applyAutoAssignPause = async (tx, task, pauseReason, maxBackfires) => {
   };
 };
 
-export const getDueAutoAssignCandidates = async () => {
-  const dueTasks = await taskRepository.getDueAutoAssignTasks();
-  const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
-  const backfireDelayMinutes = env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES;
-  const minIdealScore = env.AUTO_ASSIGN_MIN_IDEAL_SCORE;
-
-  const items = [];
-  for (const item of dueTasks) {
-    const task = await taskRepository.getTaskById(item.id);
-    if (!task || task.status !== 'PENDING' || task.assigned_employee_id || task.auto_assign_paused) continue;
-    const recs = await calculateTaskRecommendations(task.id);
-    const best = recs.recommendations.find((r) => r.isEligible) || null;
-    const isIdealMatch = Boolean(best && best.workload.workloadPercentage < 100 && best.totalScore >= minIdealScore);
-    const currentAttempts = Number(task.auto_assign_attempts || 0);
-    items.push({
-      taskId: task.id,
-      taskTitle: task.title,
-      priority: task.priority,
-      autoAssignAt: task.auto_assign_at,
-      autoAssignAttempts: currentAttempts,
-      maxBackfires,
-      backfireDelayMinutes,
-      minIdealScore,
-      eligibleCount: recs.eligibleCount,
-      bestCandidate: best
-        ? {
-            employeeId: best.employeeId,
-            employeeName: best.employeeName,
-            totalScore: best.totalScore,
-            workloadPercentage: best.workload.workloadPercentage
-          }
-        : null,
-      isIdealMatch,
-      canBackfire: currentAttempts < maxBackfires
-    });
-  }
-  return items;
-};
-
-export const n8nAssignDueTask = (taskId, { employeeId, finalAttempt = false } = {}) =>
-  withTransaction(async (tx) => {
-    const task = await loadAssignableTask(taskId, tx);
-    if (task.assigned_employee_id) throw conflict('Task is already assigned.');
-    if (task.status !== 'PENDING') throw conflict('Only pending tasks can be auto-assigned.');
-
-    const { recommendations } = await calculateTaskRecommendations(taskId, tx);
-    const chosen = employeeId
-      ? recommendations.find((r) => r.isEligible && r.employeeId === employeeId)
-      : recommendations.find((r) => r.isEligible);
-    if (!chosen) throw conflict('No eligible candidate available for this task.');
-
-    const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
-    const attemptNumber = Number(task.auto_assign_attempts || 0) + 1;
-    return applyAutoAssignMatch(tx, task, chosen, attemptNumber, maxBackfires, { finalAttempt });
-  });
-
-export const n8nDeferDueTask = (taskId, { reason, delayMinutes } = {}) =>
-  withTransaction(async (tx) => {
-    const task = await loadAssignableTask(taskId, tx);
-    if (task.assigned_employee_id) throw conflict('Task is already assigned.');
-    if (task.status !== 'PENDING') throw conflict('Only pending tasks can be deferred.');
-
-    const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
-    const currentAttempts = Number(task.auto_assign_attempts || 0);
-    if (currentAttempts >= maxBackfires) {
-      throw conflict(`Task has already reached the maximum of ${maxBackfires} backfires.`);
-    }
-
-    const mins = delayMinutes ?? env.AUTO_ASSIGN_BACKFIRE_DELAY_MINUTES;
-    const effectiveReason = reason || 'No ideal candidate available right now';
-    return applyAutoAssignDefer(tx, task, effectiveReason, mins, maxBackfires);
-  });
-
-export const n8nPauseDueTask = (taskId, { reason } = {}) =>
-  withTransaction(async (tx) => {
-    const task = await loadAssignableTask(taskId, tx);
-    if (task.assigned_employee_id) throw conflict('Task is already assigned.');
-    if (task.status !== 'PENDING') throw conflict('Only pending tasks can be paused.');
-
-    const maxBackfires = env.AUTO_ASSIGN_MAX_BACKFIRES;
-    const attemptNumber = Number(task.auto_assign_attempts || 0) + 1;
-    const pauseReason =
-      reason ||
-      `Paused after ${attemptNumber} checks (${maxBackfires} backfires): no eligible candidates matched required skills or project membership.`;
-    return applyAutoAssignPause(tx, task, pauseReason, maxBackfires);
-  });
-
 /*
- * Backup for n8n: page reads call this and assign tasks overdue by at least
- * AUTO_ASSIGN_FALLBACK_GRACE_SECONDS. A transaction re-checks each task, so racing n8n is safe.
- * Throttled per server instance. Never throws: it must not break the page that triggered it.
+ * Request-triggered run (see services/scheduler.js): assigns tasks overdue by at
+ * least AUTO_ASSIGN_FALLBACK_GRACE_SECONDS. A transaction re-checks each task, so
+ * parallel instances are safe. Throttled per instance. Never throws.
  */
 const FALLBACK_COOLDOWN_MS = 5_000;
 let lastFallbackRun = 0;
@@ -685,6 +597,8 @@ export const processDueAutoAssignments = async ({ graceSeconds = 0 } = {}) => {
       }
     } catch (err) {
       console.error(`[AutoAssign] Error processing task #${item.id}:`, err.message);
+      // Only a rule violation pauses the task. A database lock or network blip keeps the timer for the next run.
+      if (!(err instanceof AppError)) continue;
       try {
         await taskRepository.pauseAutoAssign(item.id, `Paused due to processing error: ${err.message}`);
       } catch {

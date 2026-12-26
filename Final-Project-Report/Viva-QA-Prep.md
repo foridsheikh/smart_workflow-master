@@ -1,6 +1,6 @@
 # Viva Preparation: Smart Workflow and Task Allocation System
 
-Personal defence notes. Not part of the submitted report. Figures checked against the code on 2026-12-10 (schema v10, 20 tables, 100 endpoints, 122 tests in 11 suites).
+Personal defence notes. Not part of the submitted report. Figures checked against the code on 2026-12-26 (schema v10, 20 tables, 92 endpoints, 121 tests in 11 suites).
 
 ## A. Project and design
 
@@ -31,7 +31,7 @@ In route middleware that allows only the listed roles, and again in services and
 Every query uses bound parameters; user input never becomes SQL text. Request bodies are also validated by Zod before they reach a service.
 
 **9. How are passwords and secrets protected?**
-Passwords are bcrypt hashes. Reset tokens are stored as SHA-256 hashes, expire after 30 minutes and work once. The SMTP password is encrypted with AES-256-GCM. The JWT secret must be at least 32 characters or the server will not start. The n8n secret is compared in constant time.
+Passwords are bcrypt hashes. Reset tokens are stored as SHA-256 hashes, expire after 30 minutes and work once. The SMTP password is encrypted with AES-256-GCM. The JWT secret must be at least 32 characters or the server will not start.
 
 **10. How do uploads stay safe?**
 Only allowed types whose extension matches the declared type, with size and count limits. Files are stored under random names, never the user-supplied name. Failed requests delete files already written.
@@ -53,14 +53,14 @@ The list marks everybody ineligible with reasons. Manual assignment needs an exp
 **15. What is a backfire in auto assign?**
 If the best candidate is not ideal (score below 70 or already at full workload), the task is deferred 5 minutes in case capacity frees up. This can happen twice. Then a final check assigns the best eligible person or pauses the task.
 
-**16. Why is n8n used and what does it do now?**
-n8n is only the clock. Two workflows: Auto-Assign (every 2 minutes, plus a 30-second poll of upcoming timers that waits until each is due) and E-mail Flush (every 60 seconds). Vercel cannot call n8n, so n8n calls the API with an `x-n8n-secret` header. All data lives in Turso; the backend also handles overdue timers when task pages are read, so short n8n downtime is harmless.
+**16. How do timers run on serverless without a background worker?**
+The due time is stored on the task. Requests the app already makes (the 30-second notification poll, dashboard and task pages) run anything overdue, and a transaction stops two instances assigning the same task. The limit: with nobody using the app, a timer waits for the next visit. A long-running server runs the same function every 30 seconds.
 
-**17. Why did you remove the n8n Data Table mirror?**
-It duplicated data that Turso already holds, added 48 triggers, an outbox and a two-way sync that could lose or overwrite rows, and n8n never needed the data. Removing it (migration 10) left one source of truth and a simpler n8n.
+**17. Why is there no external scheduler?**
+An earlier version used an external workflow tool for timers and e-mail retries. It added a paid service and a second moving part, so it was removed. Turso is the single source of truth, and `services/scheduler.js` is the one place to attach a worker later.
 
 **18. How does e-mail work without slowing the request?**
-The e-mail row is written to the outbox in the same transaction as the event. A worker claims due rows in batches of 20 with a lease, sends over pooled SMTP, and retries up to 3 times (after 60 s and 240 s). On Vercel it is flushed after each request and by n8n every minute. The outbox feeds e-mail only.
+The e-mail row is written to the outbox in the same transaction as the event. A worker claims due rows in batches of 20 with a lease, sends over pooled SMTP, and retries up to 3 times (after 60 s and 240 s). On Vercel it is flushed after each request, and retries go out with later traffic. The outbox feeds e-mail only.
 
 ## D. Database
 
@@ -91,7 +91,7 @@ Only pending or cancelled tasks. Child rows are removed by cascade and uploaded 
 Task and client points, plus 2 points per logged hour, plus 5 points per task finished on time, for today, 7 days, 30 days or all time. Reopening a task removes its completion points.
 
 **27. How did you test the system?**
-122 automated Jest and Supertest tests in 11 suites run the real app against an in-memory database (access control, allocation, auth, auto assign, CRUD, e-mail, rankings, reports, uploads, workflow, health). An end-to-end script against the running API also passed 17 of 17 checks (login, task, timer, auto assign, e-mail flush). The frontend is checked by lint, build and the manual demo.
+121 automated Jest and Supertest tests in 11 suites run the real app against an in-memory database (access control, allocation, auth, auto assign, CRUD, e-mail, rankings, reports, uploads, workflow, health).  The frontend is checked by lint, build and the manual demo.
 
 **28. How is it deployed?**
 Vercel serves the Vite frontend as static files and the Express API as one serverless function (30 s limit). The database is Turso. Locally `npm run dev` starts both parts.
@@ -99,7 +99,7 @@ Vercel serves the Vite frontend as static files and the Express API as one serve
 ## F. Reflection
 
 **29. What was the hardest part?**
-Keeping data consistent across moving parts: assignment rules, the e-mail outbox, and timers that run while people edit tasks. One transaction per change solved most of it. A later lesson: a second copy of the data (the n8n mirror) was harder to keep right than it was worth, so we removed it.
+Keeping data consistent across moving parts: assignment rules, the e-mail outbox, and timers that run while people edit tasks. One transaction per change solved most of it. A later lesson: an external scheduler was one more thing to keep alive, so the app now runs its own timers.
 
 **30. What would you improve next?**
 Object storage for uploads, automated browser tests, the token in an HttpOnly cookie with refresh tokens, and overload-aware scoring (subtract the new task's hours from remaining capacity).
@@ -120,7 +120,7 @@ About 15 to 20 minutes on the running software. Run commands from the project ro
 - [ ] Open `http://localhost:5000/api/health`: status UP, schema 10, storage mode (`turso` or `local-sqlite`).
 - [ ] Two browser windows: normal = administrator, private = employee.
 - [ ] Second terminal ready for `node Final-Project-Report/verify-db.mjs <table> 3`.
-- [ ] n8n: both workflows active (Auto-Assign and E-mail Flush). If n8n is off, say so; the backend still handles due timers when task pages are read.
+- [ ] Keep a signed-in tab open during the demo so timers run on time.
 - [ ] Super Admin e-mail transport set to **Log only** (no real mail during the demo).
 - [ ] Demo logins: see `backend/src/config/seedData.js` (the report only shows placeholders).
 
@@ -164,7 +164,7 @@ About 15 to 20 minutes on the running software. Run commands from the project ro
 
 - [ ] Create a pending task with required skills; start the auto-assign timer with a short delay (2 minutes default) and show the countdown and the cancel button.
 - [ ] Explain: ideal match = score of at least 70 and under 100 % workload; otherwise a backfire (5 min, at most 2); then the final check assigns or pauses for manual handling.
-- [ ] n8n runs the clock: a 2-minute schedule plus a 30-second poll of upcoming timers that waits for the exact second. Open the n8n Executions tab if you want to show it (successful runs are not saved, so only errors appear).
+- [ ] Timers run from the app itself: the 30-second notification poll assigns anything overdue.
 - [ ] When it fires: the task is Assigned, the History tab says it was automatic, admins get a notification.
 - [ ] DB: `task-assignments 3`, `task-history 3`.
 
@@ -174,16 +174,16 @@ About 15 to 20 minutes on the running software. Run commands from the project ro
 - [ ] Trigger an event (assignment, or "Forgot password" for the pending demo user).
 - [ ] Super Admin: open the outbox viewer; show the queued or sent message and the retry and flush buttons.
 - [ ] DB: `email-outbox 3` (status, attempts, event type).
-- [ ] Say: the row is written in the same transaction as the event, a worker sends it with 3 attempts (60 s and 240 s backoff), and n8n flushes the outbox every 60 seconds on Vercel.
+- [ ] Say: the row is written in the same transaction as the event, and a worker sends it with 3 attempts (60 s and 240 s backoff).
 
 ## 8. Reports and tests (2 min)
 
 - [ ] Reports: open the five tabs; mention the workload formula. Dashboard: cards and charts.
-- [ ] Third terminal: `npm test` shows 11 suites and 122 tests passing (about 30 s).
+- [ ] Third terminal: `npm test` shows 11 suites and 121 tests passing (about 30 s).
 
 ## If something goes wrong
 
 - Hosted database slow or offline: start without the hosted database settings; the local SQLite file works the same, and `verify-db.mjs` prints which storage it reads.
 - Port busy: stop other programs using 5000 or 5173.
-- Timer does not fire: check n8n is active; otherwise open the task list, which triggers the backend fallback for due timers.
+- Timer does not fire: open the task list, which runs due timers.
 - E-mail not arriving: expected in Log only mode; show the outbox row instead.

@@ -184,14 +184,6 @@ describe('E-mail settings (super admin)', () => {
     expect(rows.every((r) => r.status === 'SENT' && r.attempts === 1)).toBe(true);
   });
 
-  it('lets n8n flush the outbox, and only with the secret', async () => {
-    await insertOutbox({ to: 'n8n-mail@example.edu', subject: 'From n8n', text: 'x', html: '<p>x</p>', eventType: 'TEST' });
-    expect((await request(app).post('/api/n8n/email/flush').set('x-n8n-secret', 'wrong')).statusCode).toBe(401);
-    const res = await request(app).post('/api/n8n/email/flush').set('x-n8n-secret', process.env.N8N_WEBHOOK_SECRET);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.data).toMatchObject({ delivered: 1, PENDING: 0 });
-  });
-
   it('sends right after the request that queued the mail, without a timer', async () => {
     startMailWorker({ poll: false });
     try {
